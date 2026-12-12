@@ -179,6 +179,15 @@ fn decoded() -> &'static DecodedSounds {
     DECODED.get_or_init(Mutex::default)
 }
 
+pub(in crate::ui) fn clear_decoded_cache() {
+    if let Ok(mut cache) = decoded().lock()
+        && !cache.is_empty()
+    {
+        cache.clear();
+        cache.shrink_to_fit();
+    }
+}
+
 /// Stops the soundmoji playing now, if any (the account session ended).
 pub(super) fn stop_playing() {
     if let Some((_, handle)) = PLAYING.with(|playing| playing.borrow_mut().take()) {

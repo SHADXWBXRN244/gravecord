@@ -407,6 +407,15 @@ fn external_cache() -> &'static Mutex<HashMap<String, Arc<Decoded>>> {
     EXT_CACHE.get_or_init(Mutex::default)
 }
 
+pub(crate) fn clear_external_cache() {
+    if let Ok(mut cache) = external_cache().lock()
+        && !cache.is_empty()
+    {
+        cache.clear();
+        cache.shrink_to_fit();
+    }
+}
+
 fn external_disk_path(cache_name: &str) -> Option<std::path::PathBuf> {
     if cache_name.is_empty()
         || !cache_name
@@ -473,17 +482,7 @@ pub(crate) fn load_external_cached(cache_name: &str, url: &str) -> Result<Arc<De
         }
         return Ok(arc);
     }
-    static RUNTIME: OnceLock<Option<tokio::runtime::Runtime>> = OnceLock::new();
-    let runtime = RUNTIME
-        .get_or_init(|| {
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(1)
-                .enable_all()
-                .build()
-                .ok()
-        })
-        .as_ref()
-        .ok_or("no runtime")?;
+    let runtime = crate::net::runtime_handle().ok_or("no runtime")?;
     let fetch_url = url.to_owned();
     let bytes = runtime.block_on(async move {
         let fetch = dc_http::download::Fetch {
@@ -577,16 +576,7 @@ pub(crate) fn play_external_loop(cache_name: &str, url: &str, initial_gain: f32)
             {
                 Ok(Arc::new(d))
             } else {
-                static LOOP_RT: OnceLock<Option<tokio::runtime::Runtime>> = OnceLock::new();
-                LOOP_RT
-                    .get_or_init(|| {
-                        tokio::runtime::Builder::new_multi_thread()
-                            .worker_threads(1)
-                            .enable_all()
-                            .build()
-                            .ok()
-                    })
-                    .as_ref()
+                crate::net::runtime_handle()
                     .ok_or_else(|| "no runtime".to_owned())
                     .and_then(|rt| {
                         let u = fetch_url.clone();
@@ -977,17 +967,7 @@ pub(crate) fn fetch_url_limited(url: &str, max_bytes: usize) -> Result<Vec<u8>, 
 
 /// A file from a URL and its `Content-Type` (empty when the answer names none).
 pub(crate) fn fetch_url_typed(url: &str, max_bytes: usize) -> Result<(Vec<u8>, String), String> {
-    static RUNTIME: OnceLock<Option<tokio::runtime::Runtime>> = OnceLock::new();
-    let runtime = RUNTIME
-        .get_or_init(|| {
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(1)
-                .enable_all()
-                .build()
-                .ok()
-        })
-        .as_ref()
-        .ok_or("no runtime")?;
+    let runtime = crate::net::runtime_handle().ok_or("no runtime")?;
     let url = url.to_owned();
     runtime.block_on(async move {
         let asked = std::time::Instant::now();

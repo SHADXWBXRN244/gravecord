@@ -332,7 +332,7 @@ index aba73617e3..72b9628327 100644
          &self,
          window: &mut Window,
 diff --git a/crates/gpui/src/arena.rs b/crates/gpui/src/arena.rs
-index ea5968f84e..a34d5f9be2 100644
+index ea5968f84e..bf6a598ad9 100644
 --- a/crates/gpui/src/arena.rs
 +++ b/crates/gpui/src/arena.rs
 @@ -28,7 +28,7 @@ struct Chunk {
@@ -364,7 +364,7 @@ index ea5968f84e..a34d5f9be2 100644
      }
  
      /// Marks the start of a scope (e.g. a window draw) whose allocations must stay
-@@ -147,12 +151,29 @@ impl Arena {
+@@ -147,12 +151,33 @@ impl Arena {
          }
      }
  
@@ -375,7 +375,11 @@ index ea5968f84e..a34d5f9be2 100644
 +        if self.scope_depth != 0 || !self.elements.is_empty() {
 +            return;
 +        }
-+        self.chunks.clear();
++        // Keep one warm chunk to avoid immediate demand-zero page faults on the next frame.
++        self.chunks.truncate(1);
++        if let Some(first) = self.chunks.first_mut() {
++            first.reset();
++        }
 +        self.chunks.shrink_to_fit();
 +        self.current_chunk_index = 0;
 +        if self.elements.capacity() > 1024 {
@@ -396,7 +400,7 @@ index ea5968f84e..a34d5f9be2 100644
          }
          self.current_chunk_index = 0;
      }
-@@ -172,8 +193,9 @@ impl Arena {
+@@ -172,8 +197,9 @@ impl Arena {
          }
  
          let layout = alloc::Layout::new::<T>();
@@ -408,7 +412,7 @@ index ea5968f84e..a34d5f9be2 100644
              ptr.as_ptr()
          } else {
              self.allocate_next_chunk(layout)
-@@ -193,25 +215,44 @@ impl Arena {
+@@ -193,25 +219,44 @@ impl Arena {
  
      #[inline(never)]
      fn allocate_next_chunk(&mut self, layout: alloc::Layout) -> *mut u8 {
@@ -470,7 +474,7 @@ index ea5968f84e..a34d5f9be2 100644
      }
  }
  
-@@ -398,4 +439,123 @@ mod tests {
+@@ -398,4 +443,123 @@ mod tests {
          arena.end_scope();
          arena.end_scope();
      }
@@ -985,6 +989,28 @@ index 12f3f086c1..90e35f9ab8 100644
      /// Switch which corner anchor this anchored element is attached to.
      SwitchAnchor,
  }
+diff --git a/crates/gpui/src/elements/animation.rs b/crates/gpui/src/elements/animation.rs
+index 70613f38c5..e0b1ecf992 100644
+--- a/crates/gpui/src/elements/animation.rs
++++ b/crates/gpui/src/elements/animation.rs
+@@ -345,7 +345,7 @@ impl<E: IntoElement + 'static> Element for SpringAnimationElement<E> {
+             let animator = self.animator.take().expect("should only be called once");
+             let mut element = animator(element, state.spring.position).into_any_element();
+ 
+-            if !done {
++            if !done && window.is_window_active() {
+                 window.request_animation_frame();
+             }
+ 
+@@ -448,7 +448,7 @@ impl<E: IntoElement + 'static> Element for AnimationElement<E> {
+             let element = self.element.take().expect("should only be called once");
+             let mut element = (self.animator)(element, animation_ix, delta).into_any_element();
+ 
+-            if !done {
++            if !done && window.is_window_active() {
+                 match self.animations[animation_ix].max_fps {
+                     Some(max_fps) if max_fps.is_finite() && max_fps > 0.0 => {
+                         if !state.delayed_frame_pending.get() {
 diff --git a/crates/gpui/src/elements/div.rs b/crates/gpui/src/elements/div.rs
 index 9b34aa2346..f7d28a0df4 100644
 --- a/crates/gpui/src/elements/div.rs
@@ -9421,7 +9447,7 @@ index 8e65e6e626..c0879494d2 100644
          D3D11CreateDevice(
              adapter,
 diff --git a/crates/gpui_windows/src/directx_renderer.rs b/crates/gpui_windows/src/directx_renderer.rs
-index 4cce3e06cd..b8b90cdbc0 100644
+index 4cce3e06cd..a34880b41d 100644
 --- a/crates/gpui_windows/src/directx_renderer.rs
 +++ b/crates/gpui_windows/src/directx_renderer.rs
 @@ -1,4 +1,5 @@
@@ -9779,7 +9805,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
              .device_context;
          update_buffer(
              device_context,
-@@ -246,13 +474,156 @@ impl DirectXRenderer {
+@@ -246,13 +474,157 @@ impl DirectXRenderer {
          let result = unsafe {
              self.resources
                  .as_ref()
@@ -9896,6 +9922,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
 +            resources.path_intermediate_msaa = None;
 +            resources.blur = None;
 +        }
++        self.pipelines.trim(&devices.device);
 +        unsafe {
 +            devices.device_context.Flush();
 +        }
@@ -9937,7 +9964,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
      pub(crate) fn handle_device_lost(&mut self, directx_devices: &DirectXDevices) -> Result<()> {
          try_to_recover_from_device_lost(|| {
              self.handle_device_lost_impl(directx_devices)
-@@ -261,7 +632,14 @@ impl DirectXRenderer {
+@@ -261,7 +633,14 @@ impl DirectXRenderer {
      }
  
      fn handle_device_lost_impl(&mut self, directx_devices: &DirectXDevices) -> Result<()> {
@@ -9953,7 +9980,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
  
          unsafe {
              #[cfg(debug_assertions)]
-@@ -286,6 +664,10 @@ impl DirectXRenderer {
+@@ -286,6 +665,10 @@ impl DirectXRenderer {
              self.devices.take();
          }
  
@@ -9964,7 +9991,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
          let devices = DirectXRendererDevices::new(directx_devices, disable_direct_composition)
              .context("Recreating DirectX devices")?;
          let resources = DirectXResources::new(
-@@ -335,8 +717,13 @@ impl DirectXRenderer {
+@@ -335,8 +718,13 @@ impl DirectXRenderer {
          if self.skip_draws {
              // skip drawing this frame, we just recovered from a device lost event
              // and so likely do not have the textures anymore that are required for drawing
@@ -9978,7 +10005,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
          self.render(scene, background_appearance)?;
          self.present()
      }
-@@ -351,11 +738,19 @@ impl DirectXRenderer {
+@@ -351,11 +739,19 @@ impl DirectXRenderer {
          scene: &Scene,
          background_appearance: WindowBackgroundAppearance,
      ) -> Result<()> {
@@ -9998,7 +10025,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
  
          let annotation = self
              .devices
-@@ -368,6 +763,9 @@ impl DirectXRenderer {
+@@ -368,6 +764,9 @@ impl DirectXRenderer {
                  .map(|annotation| Annotation::new(annotation, HSTRING::from(batch.label())));
              match batch {
                  PrimitiveBatch::Shadows(range) => self.draw_shadows(range.start, range.len()),
@@ -10008,7 +10035,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
                  PrimitiveBatch::Quads(range) => self.draw_quads(range.start, range.len()),
                  PrimitiveBatch::Paths(range) => {
                      let paths = &scene.paths[range];
-@@ -389,9 +787,10 @@ impl DirectXRenderer {
+@@ -389,9 +788,10 @@ impl DirectXRenderer {
              .with_context(|| {
                  format!(
                      "scene too large:\
@@ -10020,7 +10047,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
                      scene.quads.len(),
                      scene.underlines.len(),
                      scene.monochrome_sprites.len(),
-@@ -490,31 +889,66 @@ impl DirectXRenderer {
+@@ -490,31 +890,66 @@ impl DirectXRenderer {
          }
          self.width = width;
          self.height = height;
@@ -10099,7 +10126,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
          resources.recreate_resources(devices, width, height)?;
  
          unsafe {
-@@ -596,6 +1030,224 @@ impl DirectXRenderer {
+@@ -596,6 +1031,224 @@ impl DirectXRenderer {
          )
      }
  
@@ -10324,7 +10351,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
      fn draw_quads(&mut self, start: usize, len: usize) -> Result<()> {
          if len == 0 {
              return Ok(());
-@@ -618,18 +1270,26 @@ impl DirectXRenderer {
+@@ -618,18 +1271,26 @@ impl DirectXRenderer {
          }
  
          let devices = self.devices.as_ref().context("devices missing")?;
@@ -10360,7 +10387,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
          }
  
          // Collect all vertices and sprites for a single draw call
-@@ -660,9 +1320,9 @@ impl DirectXRenderer {
+@@ -660,9 +1321,9 @@ impl DirectXRenderer {
          // Resolve MSAA to non-MSAA intermediate texture
          unsafe {
              devices.device_context.ResolveSubresource(
@@ -10372,7 +10399,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
                  0,
                  RENDER_TARGET_FORMAT,
              );
-@@ -704,6 +1364,10 @@ impl DirectXRenderer {
+@@ -704,6 +1365,10 @@ impl DirectXRenderer {
  
          let devices = self.devices.as_ref().context("devices missing")?;
          let resources = self.resources.as_ref().context("resources missing")?;
@@ -10383,7 +10410,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
          self.pipelines.path_sprite_pipeline.update_buffer(
              &devices.device,
              &devices.device_context,
-@@ -713,7 +1377,7 @@ impl DirectXRenderer {
+@@ -713,7 +1378,7 @@ impl DirectXRenderer {
          // Draw the sprites with the path texture
          self.pipelines.path_sprite_pipeline.draw_with_texture(
              &devices.device_context,
@@ -10392,7 +10419,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
              slice::from_ref(&self.globals.sampler),
              sprites.len() as u32,
          )
-@@ -813,13 +1477,453 @@ impl DirectXRenderer {
+@@ -813,13 +1478,453 @@ impl DirectXRenderer {
          )
      }
  
@@ -10846,7 +10873,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
      pub(crate) fn gpu_specs(&self) -> Result<GpuSpecs> {
          let devices = self.devices.as_ref().context("devices missing")?;
          let desc = unsafe { devices.adapter.GetDesc1() }?;
-@@ -857,8 +1961,14 @@ impl DirectXRenderer {
+@@ -857,8 +1962,14 @@ impl DirectXRenderer {
              let render_params: IDWriteRenderingParams1 =
                  factory.CreateRenderingParams().unwrap().cast().unwrap();
              FontInfo {
@@ -10863,7 +10890,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
                  subpixel_enhanced_contrast: render_params.GetEnhancedContrast(),
                  is_bgr: render_params.GetPixelGeometry() == DWRITE_PIXEL_GEOMETRY_BGR,
              }
-@@ -866,7 +1976,10 @@ impl DirectXRenderer {
+@@ -866,7 +1977,10 @@ impl DirectXRenderer {
      }
  
      pub(crate) fn mark_drawable(&mut self) {
@@ -10875,7 +10902,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
      }
  }
  
-@@ -889,29 +2002,53 @@ impl DirectXResources {
+@@ -889,29 +2003,53 @@ impl DirectXResources {
              )?
          };
  
@@ -10942,7 +10969,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
      #[inline]
      fn recreate_resources(
          &mut self,
-@@ -919,21 +2056,13 @@ impl DirectXResources {
+@@ -919,21 +2057,13 @@ impl DirectXResources {
          width: u32,
          height: u32,
      ) -> Result<()> {
@@ -10969,7 +10996,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
          self.viewport = viewport;
          Ok(())
      }
-@@ -948,6 +2077,13 @@ impl DirectXRenderPipelines {
+@@ -948,6 +2078,13 @@ impl DirectXRenderPipelines {
              4,
              create_blend_state(device)?,
          )?;
@@ -10983,7 +11010,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
          let quad_pipeline = PipelineState::new(
              device,
              "quad_pipeline",
-@@ -998,8 +2134,18 @@ impl DirectXRenderPipelines {
+@@ -998,8 +2135,18 @@ impl DirectXRenderPipelines {
              create_blend_state(device)?,
          )?;
  
@@ -11002,7 +11029,27 @@ index 4cce3e06cd..b8b90cdbc0 100644
              quad_pipeline,
              path_rasterization_pipeline,
              path_sprite_pipeline,
-@@ -1032,6 +2178,14 @@ impl DirectComposition {
+@@ -1009,6 +2156,19 @@ impl DirectXRenderPipelines {
+             poly_sprites,
+         })
+     }
++
++    fn trim(&mut self, device: &ID3D11Device) {
++        self.nv12_surfaces.trim(device);
++        self.shadow_pipeline.trim(device);
++        self.backdrop_blur_pipeline.trim(device);
++        self.quad_pipeline.trim(device);
++        self.path_rasterization_pipeline.trim(device);
++        self.path_sprite_pipeline.trim(device);
++        self.underline_pipeline.trim(device);
++        self.mono_sprites.trim(device);
++        self.subpixel_sprites.trim(device);
++        self.poly_sprites.trim(device);
++    }
+ }
+ 
+ impl DirectComposition {
+@@ -1032,6 +2192,14 @@ impl DirectComposition {
          }
          Ok(())
      }
@@ -11017,7 +11064,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
  }
  
  impl DirectXGlobalElements {
-@@ -1057,10 +2211,29 @@ impl DirectXGlobalElements {
+@@ -1057,10 +2225,29 @@ impl DirectXGlobalElements {
              output
          };
  
@@ -11047,7 +11094,43 @@ index 4cce3e06cd..b8b90cdbc0 100644
          })
      }
  }
-@@ -1281,6 +2454,23 @@ struct PathSprite {
+@@ -1091,6 +2278,7 @@ struct PipelineState<T> {
+     fragment: ID3D11PixelShader,
+     buffer: ID3D11Buffer,
+     buffer_size: usize,
++    initial_buffer_size: usize,
+     view: Option<ID3D11ShaderResourceView>,
+     blend_state: ID3D11BlendState,
+     _marker: std::marker::PhantomData<T>,
+@@ -1121,12 +2309,27 @@ impl<T> PipelineState<T> {
+             fragment,
+             buffer,
+             buffer_size,
++            initial_buffer_size: buffer_size,
+             view,
+             blend_state,
+             _marker: std::marker::PhantomData,
+         })
+     }
+ 
++    fn trim(&mut self, device: &ID3D11Device) {
++        let target = self.initial_buffer_size.max(512);
++        if self.buffer_size <= target {
++            return;
++        }
++        if let Ok(buffer) = create_buffer(device, std::mem::size_of::<T>(), self.initial_buffer_size)
++            && let Ok(view) = create_buffer_view(device, &buffer)
++        {
++            self.buffer = buffer;
++            self.view = view;
++            self.buffer_size = self.initial_buffer_size;
++        }
++    }
++
+     fn update_buffer(
+         &mut self,
+         device: &ID3D11Device,
+@@ -1281,6 +2484,23 @@ struct PathSprite {
      bounds: Bounds<ScaledPixels>,
  }
  
@@ -11071,7 +11154,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
  impl Drop for DirectXRenderer {
      fn drop(&mut self) {
          #[cfg(debug_assertions)]
-@@ -1359,20 +2549,12 @@ fn create_resources(
+@@ -1359,20 +2579,12 @@ fn create_resources(
      width: u32,
      height: u32,
  ) -> Result<(
@@ -11092,7 +11175,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
      let viewport = D3D11_VIEWPORT {
          TopLeftX: 0.0,
          TopLeftY: 0.0,
-@@ -1381,15 +2563,7 @@ fn create_resources(
+@@ -1381,15 +2593,7 @@ fn create_resources(
          MinDepth: 0.0,
          MaxDepth: 1.0,
      };
@@ -11109,7 +11192,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
  }
  
  #[inline]
-@@ -1403,6 +2577,16 @@ fn create_render_target_and_its_view(
+@@ -1403,6 +2607,16 @@ fn create_render_target_and_its_view(
      Ok((render_target, render_target_view))
  }
  
@@ -11126,7 +11209,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
  #[inline]
  fn create_path_intermediate_texture(
      device: &ID3D11Device,
-@@ -1436,6 +2620,20 @@ fn create_path_intermediate_texture(
+@@ -1436,6 +2650,20 @@ fn create_path_intermediate_texture(
      Ok((texture, Some(shader_resource_view.unwrap())))
  }
  
@@ -11147,7 +11230,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
  #[inline]
  fn create_path_intermediate_msaa_texture_and_view(
      device: &ID3D11Device,
-@@ -1490,6 +2688,18 @@ fn set_rasterizer_state(device: &ID3D11Device, device_context: &ID3D11DeviceCont
+@@ -1490,6 +2718,18 @@ fn set_rasterizer_state(device: &ID3D11Device, device_context: &ID3D11DeviceCont
      Ok(())
  }
  
@@ -11166,7 +11249,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
  // https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ns-d3d11-d3d11_blend_desc
  #[inline]
  fn create_blend_state(device: &ID3D11Device) -> Result<ID3D11BlendState> {
-@@ -1692,7 +2902,7 @@ fn report_live_objects(device: &ID3D11Device) -> Result<()> {
+@@ -1692,7 +2932,7 @@ fn report_live_objects(device: &ID3D11Device) -> Result<()> {
      Ok(())
  }
  
@@ -11175,7 +11258,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
  
  pub(crate) mod shader_resources {
      use anyhow::Result;
-@@ -1710,12 +2920,14 @@ pub(crate) mod shader_resources {
+@@ -1710,12 +2950,14 @@ pub(crate) mod shader_resources {
      pub(crate) enum ShaderModule {
          Quad,
          Shadow,
@@ -11190,7 +11273,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
      }
  
      #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-@@ -1765,6 +2977,10 @@ pub(crate) mod shader_resources {
+@@ -1765,6 +3007,10 @@ pub(crate) mod shader_resources {
                      ShaderTarget::Vertex => SHADOW_VERTEX_BYTES,
                      ShaderTarget::Fragment => SHADOW_FRAGMENT_BYTES,
                  },
@@ -11201,7 +11284,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
                  ShaderModule::Underline => match target {
                      ShaderTarget::Vertex => UNDERLINE_VERTEX_BYTES,
                      ShaderTarget::Fragment => UNDERLINE_FRAGMENT_BYTES,
-@@ -1789,6 +3005,10 @@ pub(crate) mod shader_resources {
+@@ -1789,6 +3035,10 @@ pub(crate) mod shader_resources {
                      ShaderTarget::Vertex => POLYCHROME_SPRITE_VERTEX_BYTES,
                      ShaderTarget::Fragment => POLYCHROME_SPRITE_FRAGMENT_BYTES,
                  },
@@ -11212,7 +11295,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
              };
              Self { inner: bytes }
          }
-@@ -1863,12 +3083,14 @@ pub(crate) mod shader_resources {
+@@ -1863,12 +3113,14 @@ pub(crate) mod shader_resources {
              match self {
                  ShaderModule::Quad => "quad",
                  ShaderModule::Shadow => "shadow",
@@ -11227,7 +11310,7 @@ index 4cce3e06cd..b8b90cdbc0 100644
              }
          }
      }
-@@ -2056,3 +3278,295 @@ mod dxgi {
+@@ -2056,3 +3308,295 @@ mod dxgi {
          ))
      }
  }
@@ -11864,7 +11947,7 @@ index 4dd0c38c03..a4fb9fc551 100644
  
 diff --git a/crates/gpui_windows/src/frame_demand.rs b/crates/gpui_windows/src/frame_demand.rs
 new file mode 100644
-index 0000000000..6ca6249c33
+index 0000000000..873de67e3a
 --- /dev/null
 +++ b/crates/gpui_windows/src/frame_demand.rs
 @@ -0,0 +1,470 @@
@@ -11892,7 +11975,7 @@ index 0000000000..6ca6249c33
 +/// How long the vsync thread sleeps before it looks again by itself. It then invalidates every shown window once,
 +/// so a window that stayed dirty without a wake (a frame skipped while it was being resized, say) is drawn within
 +/// this time.
-+pub(crate) const IDLE_SWEEP: Duration = Duration::from_secs(1);
++pub(crate) const IDLE_SWEEP: Duration = Duration::from_secs(5);
 +
 +/// Wakes the vsync thread when a window starts wanting frames.
 +pub(crate) struct VsyncGate {
@@ -14158,7 +14241,7 @@ index 5121c41b61..8eb29641dd 100644
      }
  }
 diff --git a/crates/gpui_windows/src/window.rs b/crates/gpui_windows/src/window.rs
-index 5d8415af72..43e192fb11 100644
+index 5d8415af72..eb261a21d3 100644
 --- a/crates/gpui_windows/src/window.rs
 +++ b/crates/gpui_windows/src/window.rs
 @@ -55,6 +55,8 @@ pub struct WindowsWindowState {
@@ -14348,7 +14431,7 @@ index 5d8415af72..43e192fb11 100644
 +    }
 +
 +    fn detach_hidden_swap_chain(&self) {
-+        if self.0.visibility() != WindowVisibility::Hidden {
++        if self.0.visibility() != WindowVisibility::Hidden && !self.state.frame_demand.is_occluded() {
 +            return;
 +        }
          self.state

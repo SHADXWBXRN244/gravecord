@@ -267,8 +267,12 @@ impl Root {
             let Some(family) = maybe_family else {
                 continue;
             };
-            let already_reg = UI_STATE.with(|s| s.borrow().fallback_fonts_registered.contains(&family));
-            if already_reg {
+            let already_handled = UI_STATE.with(|s| {
+                let st = s.borrow();
+                st.fallback_fonts_registered.contains(&family)
+                    || st.fallback_fonts_requested.contains(&family)
+            });
+            if already_handled {
                 continue;
             }
             let cached = crate::plugins::font_loader::load_cached_faces(&family);

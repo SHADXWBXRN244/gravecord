@@ -64,6 +64,7 @@ const TABLE: [(Stage, &[(Reason, Mode)]); 9] = [
         &[
             (Unfocused, NotDrawn),
             (Hidden, NotDrawn),
+            (HiddenAgain, NotDrawn),
             (SuspendShown, NotDrawn),
             (SuspendHidden, All),
             (Moderate, NotDrawn),
@@ -585,6 +586,12 @@ pub(crate) fn on_window_unfocused(weak: WeakEntity<Root>, window: &Window, cx: &
     if !SHOWN.get() || !main_in_background(cx) {
         stop_occlusion_poll();
         let was_occluded = OCCLUDED.replace(false);
+        if was_occluded {
+            HIDES.set(HIDES.get() + 1);
+            if SHOWN.get() {
+                HIDDEN_AT.set(None);
+            }
+        }
         super::motion::set_window_visible(effective_shown());
         if !crate::storage::is_capture_run() {
             window.set_occluded(false);
@@ -967,6 +974,22 @@ impl Root {
             self.release_idle_paused_videos(true, cx);
             dc_media::trim_scratch();
             crate::themes::release_backdrop_cache();
+            crate::themes::release_store_thumbs();
+            super::name_styles::sweep_idle(cx);
+            {
+                let mut gen_imgs = self.generated_images.borrow_mut();
+                if !gen_imgs.is_empty() {
+                    gen_imgs.clear();
+                    gen_imgs.shrink_to_fit();
+                }
+            }
+            if self.row_heights.capacity() > 512 && self.row_heights.len() * 4 < self.row_heights.capacity() {
+                self.row_heights.shrink_to_fit();
+            }
+            if matches!(reason, HiddenAgain | Critical) {
+                crate::sounds::clear_external_cache();
+                super::soundmoji::clear_decoded_cache();
+            }
             if self.settings.is_none() || matches!(reason, HiddenAgain | Critical) {
                 let dropped_previews = self.images.evict_matching_to_budget(
                     &pre_release_protected,

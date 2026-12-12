@@ -916,6 +916,30 @@ fn fingerprint(spec: &raster::Spec, text: &str, family: &str) -> u64 {
     hasher.finish()
 }
 
+/// Drops cached name-style images that have been idle past `IDLE_AFTER`, callable outside render.
+pub(in crate::ui) fn sweep_idle(cx: &mut App) {
+    let Ok(mut images) = image_cache().lock() else {
+        return;
+    };
+    let now = Instant::now();
+    let idle: Vec<_> = images
+        .iter()
+        .filter(|(_, entry)| !entry.pending && now.saturating_duration_since(entry.touched) >= IDLE_AFTER)
+        .map(|(key, _)| *key)
+        .collect();
+    for key in idle {
+        if let Some(Entry {
+            image: Some(image), ..
+        }) = images.remove(&key)
+        {
+            cx.drop_image(image, None);
+        }
+    }
+    if images.is_empty() && images.capacity() > 64 {
+        images.shrink_to_fit();
+    }
+}
+
 /// Drops the images nobody painted for a while.
 fn evict_idle(window: &mut Window, cx: &mut App) {
     static LAST: OnceLock<Mutex<Instant>> = OnceLock::new();

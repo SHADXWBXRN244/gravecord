@@ -850,7 +850,7 @@ fn scan_with(lists: &Detectables, index: &dc_detect::Index) -> GameScan {
     let Ok(processes) = dc_detect::running_processes() else {
         return GameScan::default();
     };
-    let windows = dc_detect::visible_window_pids();
+    let (windows, window_titles) = dc_detect::visible_windows_snapshot();
     let steam_running = processes
         .iter()
         .any(|process| process.name.eq_ignore_ascii_case("steam.exe"));
@@ -859,7 +859,6 @@ fn scan_with(lists: &Detectables, index: &dc_detect::Index) -> GameScan {
     } else {
         Vec::new()
     };
-    let window_titles = dc_detect::window_titles_by_pid();
     scan_with_inputs(
         lists,
         index,

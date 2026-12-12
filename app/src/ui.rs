@@ -5396,7 +5396,7 @@ impl Root {
         if !force
             && self
                 .last_ready_cache_save
-                .is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(2))
+                .is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(30))
         {
             return;
         }

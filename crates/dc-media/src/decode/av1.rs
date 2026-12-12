@@ -204,7 +204,11 @@ fn convert_picture(pic: &Dav1dPicture) -> Result<Picture> {
     let (width32, height32) = (width as u32, height as u32);
     let chroma_w = width.div_ceil(2);
     let chroma_h = height.div_ceil(2);
-    let total_len = Layout::I420
+    let use_nv12 = bpc == 8
+        && pic.p.layout == DAV1D_PIXEL_LAYOUT_I420
+        && width.is_multiple_of(2)
+        && height.is_multiple_of(2);
+    let total_len = if use_nv12 { Layout::Nv12 } else { Layout::I420 }
         .len(width32, height32)
         .ok_or_else(|| Error::failed("rav1d: picture size overflow"))?;
     let mut data = Vec::with_capacity(total_len);
@@ -233,9 +237,14 @@ fn convert_picture(pic: &Dav1dPicture) -> Result<Picture> {
                 // SAFETY: valid `rav1d` I420 chroma planes.
                 let u_slice = unsafe { plane_slice(u_ptr, uv_stride, chroma_w, chroma_h)? };
                 let v_slice = unsafe { plane_slice(v_ptr, uv_stride, chroma_w, chroma_h)? };
-                pack_plane(&mut data, u_slice, uv_stride, chroma_w, chroma_h)
-                    .and_then(|()| pack_plane(&mut data, v_slice, uv_stride, chroma_w, chroma_h))
-                    .ok_or_else(|| Error::failed("rav1d: short chroma plane"))?;
+                if use_nv12 {
+                    pack_nv12_uv(&mut data, u_slice, v_slice, uv_stride, chroma_w, chroma_h)
+                        .ok_or_else(|| Error::failed("rav1d: short chroma plane"))?;
+                } else {
+                    pack_plane(&mut data, u_slice, uv_stride, chroma_w, chroma_h)
+                        .and_then(|()| pack_plane(&mut data, v_slice, uv_stride, chroma_w, chroma_h))
+                        .ok_or_else(|| Error::failed("rav1d: short chroma plane"))?;
+                }
             }
             DAV1D_PIXEL_LAYOUT_I422 | DAV1D_PIXEL_LAYOUT_I444 => {
                 let (src_cw, src_ch) = if pic.p.layout == DAV1D_PIXEL_LAYOUT_I422 {
@@ -335,8 +344,33 @@ fn convert_picture(pic: &Dav1dPicture) -> Result<Picture> {
         }
     }
 
-    Picture::i420(width32, height32, data)
-        .ok_or_else(|| Error::failed("rav1d: invalid output picture"))
+    if use_nv12 {
+        Picture::nv12(width32, height32, data)
+    } else {
+        Picture::i420(width32, height32, data)
+    }
+    .ok_or_else(|| Error::failed("rav1d: invalid output picture"))
+}
+
+fn pack_nv12_uv(
+    dst: &mut Vec<u8>,
+    u_slice: &[u8],
+    v_slice: &[u8],
+    stride: usize,
+    cw: usize,
+    ch: usize,
+) -> Option<()> {
+    for row in 0..ch {
+        let start = row.checked_mul(stride)?;
+        let end = start.checked_add(cw)?;
+        let u_row = u_slice.get(start..end)?;
+        let v_row = v_slice.get(start..end)?;
+        for (&u, &v) in u_row.iter().zip(v_row.iter()) {
+            dst.push(u);
+            dst.push(v);
+        }
+    }
+    Some(())
 }
 
 /// # Safety

@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-const WRITE_DEBOUNCE: Duration = Duration::from_millis(150);
+const WRITE_DEBOUNCE: Duration = Duration::from_secs(2);
 const FLUSH_TIMEOUT: Duration = Duration::from_secs(2);
 const IO_RETRY_DELAYS: [Duration; 5] = [
     Duration::from_millis(15),

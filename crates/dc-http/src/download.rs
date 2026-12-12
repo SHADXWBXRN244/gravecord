@@ -143,17 +143,28 @@ fn client_for(url: &str, fetch: Fetch, compact: bool) -> Result<Http, Failure> {
     Ok(made)
 }
 
-fn direct_client_for(url: &str, fetch: Fetch) -> Result<Http, Failure> {
+fn direct_client_for_tls(url: &str, fetch: Fetch, compact: bool) -> Result<Http, Failure> {
+    static DIRECT_CLIENTS: OnceLock<Mutex<HashMap<(bool, bool, Fetch), Http>>> = OnceLock::new();
     let discord = crate::plain::is_discord_url(url);
-    if discord {
-        Ok(Http::Chromium(chromium_with(
-            fetch,
-            crate::chromium::compact_tls_active(),
-            false,
-        )?))
-    } else {
-        Ok(Http::Plain(plain_with(fetch, false)?))
+    let compact = discord && compact;
+    let mut clients = DIRECT_CLIENTS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if let Some(known) = clients.get(&(discord, compact, fetch)) {
+        return Ok(known.clone());
     }
+    let made = if discord {
+        Http::Chromium(chromium_with(fetch, compact, false)?)
+    } else {
+        Http::Plain(plain_with(fetch, false)?)
+    };
+    clients.insert((discord, compact, fetch), made.clone());
+    Ok(made)
+}
+
+fn direct_client_for(url: &str, fetch: Fetch) -> Result<Http, Failure> {
+    direct_client_for_tls(url, fetch, crate::chromium::compact_tls_active())
 }
 
 fn transport(error: impl std::fmt::Display) -> Failure {
@@ -241,7 +252,10 @@ async fn send_chromium(
         };
         c
     } else {
-        chromium_with(fetch, true, false)?
+        let Http::Chromium(c) = direct_client_for_tls(url, fetch, true)? else {
+            unreachable!("discord url uses chromium client");
+        };
+        c
     };
     let second = wreq_request(&compact_client, target, range).send();
     if let Some(err) = first_err {

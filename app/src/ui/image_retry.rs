@@ -944,6 +944,11 @@ impl Images {
         shrink_set_if_sparse(&mut self.thinned);
         shrink_map_if_sparse(&mut self.retries.entries);
         shrink_set_if_sparse(&mut self.retries.resting);
+        if self.urls.len() > self.map.len().saturating_mul(2).saturating_add(256) {
+            self.urls
+                .retain(|key, _| self.map.contains_key(key) || self.retries.entries.contains_key(key));
+            shrink_map_if_sparse(&mut self.urls);
+        }
     }
 
     /// The image ids of the pictures let go since the last call that no key holds any more.

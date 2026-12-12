@@ -18,5 +18,5 @@ pub use matcher::{
 pub use processes::{
     Process, foreground_pid, is_current_process_elevated, is_process_elevated, main_window,
     process_age, running_processes, steam_running_app_ids, visible_window_pids,
-    window_titles_by_pid,
+    visible_windows_snapshot, window_titles_by_pid,
 };

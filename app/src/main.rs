@@ -773,6 +773,7 @@ fn run() -> Result<()> {
         // over a replayed soak and a half hour of the live client. In a release build that panic ends one worker.
         .thread_name("gravecord-net")
         .build()?;
+    net::set_runtime_handle(runtime.handle().clone());
     // With a stored login the network starts now, beside the fonts and the window: the gateway's connection, its
     // READY and the open channel's page do not wait for the first frame.
     let session = match &start {

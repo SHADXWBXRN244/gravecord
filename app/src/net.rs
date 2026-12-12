@@ -18,6 +18,30 @@ pub(crate) mod file_upload;
 mod song_spotlight;
 pub(crate) mod warm_pages;
 
+static SHARED_RUNTIME_HANDLE: std::sync::OnceLock<tokio::runtime::Handle> =
+    std::sync::OnceLock::new();
+
+pub(crate) fn set_runtime_handle(handle: tokio::runtime::Handle) {
+    let _ = SHARED_RUNTIME_HANDLE.set(handle);
+}
+
+pub(crate) fn runtime_handle() -> Option<tokio::runtime::Handle> {
+    if let Some(handle) = SHARED_RUNTIME_HANDLE.get() {
+        return Some(handle.clone());
+    }
+    static FALLBACK: std::sync::OnceLock<Option<tokio::runtime::Runtime>> =
+        std::sync::OnceLock::new();
+    FALLBACK
+        .get_or_init(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .ok()
+        })
+        .as_ref()
+        .map(|rt| rt.handle().clone())
+}
+
 pub enum Update {
     SpotifyReply {
         request: u64,

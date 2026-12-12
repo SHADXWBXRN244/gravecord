@@ -6,7 +6,7 @@
 //! bytes they need; the store never holds more than the file (at most [`crate::video_vod::MAX_VIDEO_BYTES`]) and the
 //! end piece (at most [`MAX_TAIL`]).
 
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 /// The largest end piece fetched apart: a `moov` box past this waits for the front to reach it.
@@ -608,18 +608,8 @@ impl std::io::Seek for Reader {
     }
 }
 
-fn runtime() -> Option<&'static tokio::runtime::Runtime> {
-    static RUNTIME: OnceLock<Option<tokio::runtime::Runtime>> = OnceLock::new();
-    RUNTIME
-        .get_or_init(|| {
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .thread_name("dc-video-fetch")
-                .enable_all()
-                .build()
-                .ok()
-        })
-        .as_ref()
+fn runtime() -> Option<tokio::runtime::Handle> {
+    crate::net::runtime_handle()
 }
 
 fn failure_text(failure: dc_http::download::Failure) -> String {

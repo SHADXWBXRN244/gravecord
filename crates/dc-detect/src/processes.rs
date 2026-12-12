@@ -71,6 +71,11 @@ pub fn window_titles_by_pid() -> HashMap<u32, String> {
     native::window_titles_by_pid()
 }
 
+/// Both `visible_window_pids` and `window_titles_by_pid` in a single `EnumWindows` pass.
+pub fn visible_windows_snapshot() -> (HashSet<u32>, HashMap<u32, String>) {
+    native::visible_windows_snapshot()
+}
+
 #[cfg(windows)]
 mod native {
     use super::{MAX_PROCESSES, Process};
@@ -149,18 +154,41 @@ mod native {
     }
 
     fn nt_device_to_drive_path(nt_path: &str) -> String {
+        use std::sync::{Mutex, OnceLock};
         use windows_sys::Win32::Storage::FileSystem::QueryDosDeviceW;
-        for letter in b'A'..=b'Z' {
-            let drive = [u16::from(letter), u16::from(b':'), 0];
-            let mut target = [0u16; 260];
-            // SAFETY: null-terminated 3-char drive device string and writable 260-u16 buffer.
-            let len = unsafe { QueryDosDeviceW(drive.as_ptr(), target.as_mut_ptr(), target.len() as u32) };
-            if len > 0 {
-                let prefix = wide(&target[..len as usize]);
-                if !prefix.is_empty()
-                    && let Some(rest) = nt_path.strip_prefix(&prefix)
-                {
-                    return format!("{}:{rest}", letter as char);
+        static MAP: OnceLock<Mutex<Vec<(String, char)>>> = OnceLock::new();
+        let build = || -> Vec<(String, char)> {
+            let mut entries = Vec::new();
+            for letter in b'A'..=b'Z' {
+                let drive = [u16::from(letter), u16::from(b':'), 0];
+                let mut target = [0u16; 260];
+                // SAFETY: null-terminated 3-char drive device string and writable 260-u16 buffer.
+                let len = unsafe {
+                    QueryDosDeviceW(drive.as_ptr(), target.as_mut_ptr(), target.len() as u32)
+                };
+                if len > 0 {
+                    let prefix = wide(&target[..len as usize]);
+                    if !prefix.is_empty() {
+                        entries.push((prefix, letter as char));
+                    }
+                }
+            }
+            entries
+        };
+        let lock = MAP.get_or_init(|| Mutex::new(build()));
+        let mut map = lock.lock().unwrap_or_else(|e| e.into_inner());
+        for (prefix, letter) in map.iter() {
+            if let Some(rest) = nt_path.strip_prefix(prefix) {
+                return format!("{letter}:{rest}");
+            }
+        }
+        if nt_path.starts_with("\\Device\\") {
+            let refreshed = build();
+            for (prefix, letter) in &refreshed {
+                if let Some(rest) = nt_path.strip_prefix(prefix) {
+                    let out = format!("{letter}:{rest}");
+                    *map = refreshed;
+                    return out;
                 }
             }
         }
@@ -294,23 +322,29 @@ mod native {
         Some(String::from_utf16_lossy(slice))
     }
 
-    fn image_path_and_cmdline(pid: u32) -> (Option<String>, Option<String>) {
+    fn inspect_process(pid: u32) -> (Option<String>, Option<String>, bool) {
+        use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, GetLastError};
         // SAFETY: the handle is checked, used for queries and closed immediately.
-        let (direct, cmdline) = unsafe {
+        let (direct, cmdline, elevated) = unsafe {
             let handle: HANDLE = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
             if handle.is_null() {
-                (None, None)
+                let denied = GetLastError() == ERROR_ACCESS_DENIED && !is_current_process_elevated();
+                (None, None, denied)
             } else {
                 let mut buffer = [0u16; 1024];
                 let mut length = buffer.len() as u32;
                 let ok = QueryFullProcessImageNameW(handle, 0, buffer.as_mut_ptr(), &mut length);
                 let path = (ok != 0 && length > 0).then(|| wide(&buffer[..length as usize]));
                 let cmdline = process_command_line(handle);
+                let elevated = match query_token_elevated(handle) {
+                    Some(elevated) => elevated,
+                    None => GetLastError() == ERROR_ACCESS_DENIED && !is_current_process_elevated(),
+                };
                 CloseHandle(handle);
-                (path, cmdline)
+                (path, cmdline, elevated)
             }
         };
-        (direct.or_else(|| nt_process_image_path(pid)), cmdline)
+        (direct.or_else(|| nt_process_image_path(pid)), cmdline, elevated)
     }
 
     pub fn running_processes() -> std::io::Result<Vec<Process>> {
@@ -328,9 +362,8 @@ mod native {
                 let name = wide(&entry.szExeFile);
                 let pid = entry.th32ProcessID;
                 if pid != 0 && !name.is_empty() {
-                    let (path, cmdline) = image_path_and_cmdline(pid);
+                    let (path, cmdline, elevated) = inspect_process(pid);
                     let path = path.unwrap_or_else(|| name.clone());
-                    let elevated = is_process_elevated(pid);
                     out.push(Process {
                         pid,
                         name,
@@ -578,6 +611,43 @@ mod native {
         }
         titles
     }
+
+    unsafe extern "system" fn each_window_snapshot(
+        window: *mut core::ffi::c_void,
+        param: isize,
+    ) -> i32 {
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowTextW;
+        // SAFETY: `param` points to `&mut (HashSet<u32>, HashMap<u32, String>)` during `EnumWindows`.
+        unsafe {
+            let snap = &mut *(param as *mut (HashSet<u32>, HashMap<u32, String>));
+            if let Some((pid, _, titled)) = window_info(window) {
+                snap.0.insert(pid);
+                if titled && !snap.1.contains_key(&pid) {
+                    let mut buf = [0u16; 256];
+                    let len = GetWindowTextW(window, buf.as_mut_ptr(), buf.len() as i32);
+                    if len > 0 {
+                        let title = wide(&buf[..len as usize]);
+                        if !title.trim().is_empty() {
+                            snap.1.insert(pid, title);
+                        }
+                    }
+                }
+            }
+        }
+        1
+    }
+
+    pub fn visible_windows_snapshot() -> (HashSet<u32>, HashMap<u32, String>) {
+        let mut snap = (HashSet::new(), HashMap::new());
+        // SAFETY: callback writes visible pids and titles into `snap` for the duration of `EnumWindows`.
+        unsafe {
+            EnumWindows(
+                Some(each_window_snapshot),
+                (&mut snap as *mut (HashSet<u32>, HashMap<u32, String>)) as isize,
+            );
+        }
+        snap
+    }
 }
 
 /// Linux: the process table is `/proc`. A process's image is where its `exe` link points (a kernel thread or another
@@ -673,6 +743,10 @@ mod native {
     pub fn window_titles_by_pid() -> HashMap<u32, String> {
         HashMap::new()
     }
+
+    pub fn visible_windows_snapshot() -> (HashSet<u32>, HashMap<u32, String>) {
+        (visible_window_pids(), window_titles_by_pid())
+    }
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
@@ -714,6 +788,10 @@ mod native {
 
     pub fn window_titles_by_pid() -> HashMap<u32, String> {
         HashMap::new()
+    }
+
+    pub fn visible_windows_snapshot() -> (HashSet<u32>, HashMap<u32, String>) {
+        (visible_window_pids(), window_titles_by_pid())
     }
 }
 

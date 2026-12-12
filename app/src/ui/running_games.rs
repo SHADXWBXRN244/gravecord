@@ -183,9 +183,10 @@ impl Root {
                 id: found.id.clone(),
                 name: Some(found.name.clone()),
                 exe_path: found.exe_path.clone(),
-                // The window in front is the game being played: its last-focused time is now.
+                // The window in front is the game being played: its last-focused time is rounded to minutes
+                // to avoid rewriting storage.json every 10s scan tick.
                 last_focused: if scan.foreground == Some(found.pid) {
-                    now / 1000
+                    (now / 60_000) * 60
                 } else {
                     0
                 },

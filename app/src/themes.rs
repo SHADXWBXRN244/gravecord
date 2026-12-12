@@ -13,11 +13,11 @@ use gpui::{RenderImage, Rgba, rgba};
 use image::ImageDecoder as _;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 const STORAGE_KEY: &str = "custom_themes";
 const MAX_IMPORT_DEPTH: usize = 4;
@@ -179,6 +179,8 @@ struct CompiledCache {
 
 struct BackdropCache {
     key: String,
+    file_stamp: Option<(u64, u64)>,
+    checked_at: Instant,
     image: Arc<RenderImage>,
 }
 
@@ -192,8 +194,10 @@ struct ThemeRuntime {
     in_flight: HashSet<String>,
     failed_urls: HashMap<String, String>,
     registered_font_paths: HashSet<PathBuf>,
+    font_sync_gen: u64,
     backdrop_cache: Vec<BackdropCache>,
     thumb_cache: HashMap<String, Arc<RenderImage>>,
+    thumb_order: VecDeque<String>,
     thumb_in_flight: HashSet<String>,
     thumb_failed: HashSet<String>,
     store_remote: Vec<StoreEntry>,
@@ -219,8 +223,10 @@ impl Default for ThemeRuntime {
             in_flight: HashSet::new(),
             failed_urls: HashMap::new(),
             registered_font_paths: HashSet::new(),
+            font_sync_gen: u64::MAX,
             backdrop_cache: Vec::new(),
             thumb_cache: HashMap::new(),
+            thumb_order: VecDeque::new(),
             thumb_in_flight: HashSet::new(),
             thumb_failed: HashSet::new(),
             store_remote: Vec::new(),
@@ -395,6 +401,7 @@ fn persist_locked(rt: &ThemeRuntime) {
 
 fn bump_generation_locked(rt: &mut ThemeRuntime) {
     rt.compiled = None;
+    rt.font_sync_gen = u64::MAX;
     rt.backdrop_cache.clear();
     GENERATION.fetch_add(1, Ordering::Relaxed);
     sync_flags_locked(rt);
@@ -411,6 +418,12 @@ fn sync_flags_locked(rt: &ThemeRuntime) {
 pub fn release_backdrop_cache() {
     let mut rt = lock_rt();
     rt.backdrop_cache.clear();
+}
+
+pub fn release_store_thumbs() {
+    let mut rt = lock_rt();
+    rt.thumb_cache.clear();
+    rt.thumb_order.clear();
 }
 
 pub fn generation() -> u64 {
@@ -1057,15 +1070,28 @@ pub fn take_unregistered_font_bytes(base_theme: Theme) -> Vec<Vec<u8>> {
     if !ACTIVE.load(Ordering::Relaxed) {
         return Vec::new();
     }
+    let current_gen = GENERATION.load(Ordering::Relaxed);
     let mut rt = lock_rt();
+    if rt.font_sync_gen == current_gen {
+        return Vec::new();
+    }
     let resolved = ensure_compiled_locked(&mut rt, base_theme);
     let faces: Vec<FontFaceSpec> = resolved.font_faces.clone();
+    if faces.is_empty() {
+        rt.font_sync_gen = current_gen;
+        return Vec::new();
+    }
+    let mut all_checked = true;
     let mut out = Vec::new();
     for face in faces {
         let Some(path) = cached_font_path(&face.url) else {
             continue;
         };
-        if !path.is_file() || rt.registered_font_paths.contains(&path) {
+        if rt.registered_font_paths.contains(&path) {
+            continue;
+        }
+        if !path.is_file() {
+            all_checked = false;
             continue;
         }
         if let Ok(bytes) = std::fs::read(&path)
@@ -1073,7 +1099,12 @@ pub fn take_unregistered_font_bytes(base_theme: Theme) -> Vec<Vec<u8>> {
         {
             rt.registered_font_paths.insert(path);
             out.push(bytes);
+        } else {
+            all_checked = false;
         }
+    }
+    if all_checked {
+        rt.font_sync_gen = current_gen;
     }
     out
 }
@@ -1093,6 +1124,9 @@ pub fn handle_fetched_bytes(key: &str, bytes: Option<&[u8]>, err: Option<&str>) 
 
     let mut rt = lock_rt();
     rt.in_flight.remove(key);
+    if kind == FetchKind::Font {
+        rt.font_sync_gen = u64::MAX;
+    }
 
     let Some(data) = bytes.filter(|b| !b.is_empty()) else {
         rt.failed_urls.insert(
@@ -1192,32 +1226,60 @@ pub fn backdrop_image(
         transform.offset_y,
         aspect_key
     );
-    let cache_key = if let Some(ref url) = bg.image_url {
-        if let Some(file_path) = url.strip_prefix("file://") {
-            let meta = std::fs::metadata(file_path).ok();
-            let stamp = meta
-                .as_ref()
-                .and_then(|m| m.modified().ok())
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            let len = meta.map(|m| m.len()).unwrap_or(0);
-            format!("file:{file_path}:{len}:{stamp}:b{blur_key}:{transform_key}")
-        } else {
-            format!("img:{url}:b{blur_key}:{transform_key}")
-        }
+    let file_path = bg
+        .image_url
+        .as_deref()
+        .and_then(|url| url.strip_prefix("file://"))
+        .map(str::to_owned);
+    let cache_key = if let Some(ref fp) = file_path {
+        format!("file:{fp}:b{blur_key}:{transform_key}")
+    } else if let Some(ref url) = bg.image_url {
+        format!("img:{url}:b{blur_key}:{transform_key}")
     } else {
         let grad = bg.gradient.as_ref()?;
         format!("grad:{:.1}:{:?}", grad.angle_deg, grad.stops)
     };
 
-    if let Some(cache) = rt.backdrop_cache.iter().find(|c| c.key == cache_key) {
-        return Some((cache.image.clone(), bg, transform.fit));
+    let read_file_stamp = |fp: &str| -> (u64, u64) {
+        let meta = std::fs::metadata(fp).ok();
+        let stamp = meta
+            .as_ref()
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let len = meta.map(|m| m.len()).unwrap_or(0);
+        (len, stamp)
+    };
+
+    if let Some(pos) = rt.backdrop_cache.iter().position(|c| c.key == cache_key) {
+        let now = Instant::now();
+        let valid = if let Some(ref fp) = file_path {
+            let entry = &mut rt.backdrop_cache[pos];
+            if now.saturating_duration_since(entry.checked_at) < Duration::from_secs(2) {
+                true
+            } else {
+                let current_stamp = read_file_stamp(fp);
+                entry.checked_at = now;
+                entry.file_stamp == Some(current_stamp)
+            }
+        } else {
+            true
+        };
+        if valid {
+            let entry = rt.backdrop_cache.remove(pos);
+            let image = entry.image.clone();
+            rt.backdrop_cache.push(entry);
+            return Some((image, bg, transform.fit));
+        }
+        rt.backdrop_cache.remove(pos);
     }
 
+    let mut current_file_stamp = None;
     let rendered = if let Some(ref url) = bg.image_url {
-        let bytes = if let Some(file_path) = url.strip_prefix("file://") {
-            std::fs::read(file_path).ok()?
+        let bytes = if let Some(ref fp) = file_path {
+            current_file_stamp = Some(read_file_stamp(fp));
+            std::fs::read(fp).ok()?
         } else {
             let path = cached_bg_path(url)?;
             std::fs::read(&path).ok()?
@@ -1228,9 +1290,13 @@ pub fn backdrop_image(
         build_gradient_render_image(grad)?
     };
 
-    rt.backdrop_cache.clear();
+    while rt.backdrop_cache.len() >= 2 {
+        rt.backdrop_cache.remove(0);
+    }
     rt.backdrop_cache.push(BackdropCache {
         key: cache_key,
+        file_stamp: current_file_stamp,
+        checked_at: Instant::now(),
         image: rendered.clone(),
     });
     Some((rendered, bg, transform.fit))
@@ -1501,8 +1567,15 @@ pub fn thumbnail_image(url: &str) -> Option<Arc<RenderImage>> {
     let bytes = std::fs::read(&path).ok()?;
     let rendered = build_thumbnail_render_image(&bytes)?;
     let mut rt = lock_rt();
-    if rt.thumb_cache.len() >= 48 {
-        rt.thumb_cache.clear();
+    if !rt.thumb_cache.contains_key(url) {
+        while rt.thumb_cache.len() >= 96 {
+            let Some(oldest) = rt.thumb_order.pop_front() else {
+                rt.thumb_cache.clear();
+                break;
+            };
+            rt.thumb_cache.remove(&oldest);
+        }
+        rt.thumb_order.push_back(url.to_owned());
     }
     rt.thumb_cache.insert(url.to_owned(), rendered.clone());
     Some(rendered)
