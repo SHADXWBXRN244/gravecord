@@ -8,10 +8,11 @@ use super::{ButtonKind, button, color, divider, mask_icon, render};
 use crate::plugins::{self, Def, Kind, ListField, ListFieldKind, Origin, PluginTag, Report};
 use crate::ui::{Root, motion, scrollbar};
 use gpui::{
-    AnyElement, Context, FontWeight, ListAlignment, ListOffset, ListState, ScrollHandle,
-    SharedString, div, list, prelude::*, px,
+    AnyElement, Bounds, Context, FontWeight, ListAlignment, ListOffset, ListState, MouseButton,
+    MouseDownEvent, MouseMoveEvent, Pixels, ScrollHandle, SharedString, canvas, div, list,
+    prelude::*, px, rgba,
 };
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -1452,57 +1453,232 @@ impl Root {
             Kind::Number { min, max, step, .. } => {
                 let current = value.as_f64().unwrap_or(*min);
                 let (min, max, step) = (*min, *max, *step);
-                let stepper = |sign: f64, glyph: &'static str| {
-                    let next = (current + sign * step).clamp(min, max);
-                    div()
-                        .id(SharedString::from(format!(
-                            "plugin-step-{id}-{key}-{}",
-                            if sign < 0. { "down" } else { "up" }
-                        )))
-                        .size(px(32.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(8.))
-                        .border_1()
-                        .border_color(color("--control-secondary-border-default"))
-                        .bg(color("--control-secondary-background-default"))
-                        .text_color(color("--control-secondary-text-default"))
-                        .text_size(px(16.))
+                if min == 0. && max == 100. && (key.contains("Volume") || key.contains("volume")) {
+                    thread_local! {
+                        static VOLUME_TRACKS: RefCell<
+                            HashMap<(&'static str, &'static str), Rc<Cell<Bounds<Pixels>>>>,
+                        > = RefCell::new(HashMap::new());
+                    }
+                    let track = VOLUME_TRACKS.with(|map| {
+                        map.borrow_mut()
+                            .entry((id, key))
+                            .or_insert_with(|| Rc::new(Cell::new(Bounds::default())))
+                            .clone()
+                    });
+                    let track_for_canvas = track.clone();
+                    let ratio = ((current - min) / (max - min)).clamp(0., 1.) as f32;
+                    let on_slider = move |position: gpui::Point<Pixels>, cx: &mut Context<Self>| {
+                        let rect = track.get();
+                        if rect.size.width <= px(0.) {
+                            return;
+                        }
+                        let r = f64::from(
+                            ((position.x - rect.origin.x) / rect.size.width).clamp(0., 1.),
+                        );
+                        let raw = min + r * (max - min);
+                        let stepped = if step > 0. {
+                            (raw / step).round() * step
+                        } else {
+                            raw.round()
+                        };
+                        let next = stepped.clamp(min, max);
+                        plugins::update(|state| {
+                            state.set_value(id, key, &serde_json::Value::from(next));
+                        });
+                        cx.notify();
+                    };
+                    let on_move = on_slider.clone();
+                    let slider_el = div()
+                        .id(SharedString::from(format!("plugin-volume-slider-{id}-{key}")))
+                        .relative()
+                        .w(px(140.))
+                        .h(px(24.))
                         .cursor_pointer()
-                        .hover(|style| style.bg(color("--control-secondary-background-hover")))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            plugins::update(|state| {
-                                state.set_value(id, key, &serde_json::Value::from(next));
-                            });
-                            cx.notify();
-                        }))
-                        .child(glyph)
-                };
-                let shown = if current.fract() == 0. {
-                    format!("{current:.0}")
-                } else {
-                    format!("{current}")
-                };
-                row(
-                    label_text,
-                    desc_text,
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(stepper(-1., "\u{2212}"))
                         .child(
                             div()
-                                .min_w(px(40.))
-                                .flex()
-                                .justify_center()
-                                .text_size(px(16.))
-                                .text_color(color("--text-strong"))
-                                .child(shown),
+                                .absolute()
+                                .top(px(10.))
+                                .left_0()
+                                .w_full()
+                                .h(px(4.))
+                                .rounded(px(2.))
+                                .bg(color("--slider-track-background")),
                         )
-                        .child(stepper(1., "+")),
-                )
+                        .when(ratio > 0., |d| {
+                            d.child(
+                                div()
+                                    .absolute()
+                                    .top(px(10.))
+                                    .left_0()
+                                    .w(gpui::relative(ratio))
+                                    .h(px(4.))
+                                    .rounded(px(2.))
+                                    .bg(color("--background-brand")),
+                            )
+                        })
+                        .child(
+                            canvas(
+                                move |bounds, _, _| track_for_canvas.set(bounds),
+                                |_, _, _, _| {},
+                            )
+                            .absolute()
+                            .size_full(),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .left(gpui::relative(ratio))
+                                .ml(px(-7.))
+                                .top(px(5.))
+                                .size(px(14.))
+                                .rounded_full()
+                                .border_1()
+                                .border_color(color("--border-normal"))
+                                .bg(rgba(0xffffffff)),
+                        )
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |_, event: &MouseDownEvent, _, cx| {
+                                on_slider(event.position, cx);
+                            }),
+                        )
+                        .on_mouse_move(cx.listener(move |_, event: &MouseMoveEvent, _, cx| {
+                            if event.pressed_button == Some(MouseButton::Left) {
+                                on_move(event.position, cx);
+                            }
+                        }));
+                    let questify_sound_spec = if id == "Questify" {
+                        match key {
+                            "questCompletedAlertVolume" => {
+                                Some(("questCompletedAlertSound", "bop_message1"))
+                            }
+                            "newQuestAlertVolume" => Some(("newQuestAlertSound", "discodo")),
+                            "newExcludedQuestAlertVolume" => {
+                                Some(("newExcludedQuestAlertSound", "discodo"))
+                            }
+                            _ => None,
+                        }
+                    } else {
+                        None
+                    };
+                    let test_btn = questify_sound_spec.map(|(sound_key, fallback_sound)| {
+                        let test_label = if crate::plugins::questify::is_ru_locale() {
+                            "Тест"
+                        } else {
+                            "Test"
+                        };
+                        div()
+                            .id(SharedString::from(format!("plugin-volume-test-{id}-{key}")))
+                            .h(px(32.))
+                            .px(px(12.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(8.))
+                            .border_1()
+                            .border_color(color("--control-secondary-border-default"))
+                            .bg(color("--control-secondary-background-default"))
+                            .text_color(color("--control-secondary-text-default"))
+                            .text_size(px(13.))
+                            .font_weight(FontWeight(500.))
+                            .cursor_pointer()
+                            .hover(|style| {
+                                style
+                                    .bg(color("--control-secondary-background-hover"))
+                                    .border_color(color("--control-secondary-border-hover"))
+                            })
+                            .on_click(cx.listener(move |_, _, _, _| {
+                                let snap = plugins::snapshot();
+                                let raw_sound = snap.value(id, sound_key);
+                                let sound_name = raw_sound
+                                    .as_str()
+                                    .map(str::trim)
+                                    .filter(|s| !s.is_empty())
+                                    .unwrap_or(fallback_sound);
+                                let vol =
+                                    (snap.value(id, key).as_f64().unwrap_or(100.) as f32 / 100.)
+                                        .clamp(0., 1.);
+                                let _ = crate::sounds::play_with(
+                                    sound_name,
+                                    vol,
+                                    dc_voice::sound::Output::Default,
+                                );
+                            }))
+                            .child(test_label)
+                    });
+                    row(
+                        label_text,
+                        desc_text,
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .child(slider_el)
+                            .child(
+                                div()
+                                    .min_w(px(38.))
+                                    .flex()
+                                    .justify_end()
+                                    .text_size(px(14.))
+                                    .font_weight(FontWeight(500.))
+                                    .text_color(color("--text-strong"))
+                                    .child(format!("{current:.0}%")),
+                            )
+                            .children(test_btn),
+                    )
+                } else {
+                    let stepper = |sign: f64, glyph: &'static str| {
+                        let next = (current + sign * step).clamp(min, max);
+                        div()
+                            .id(SharedString::from(format!(
+                                "plugin-step-{id}-{key}-{}",
+                                if sign < 0. { "down" } else { "up" }
+                            )))
+                            .size(px(32.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(8.))
+                            .border_1()
+                            .border_color(color("--control-secondary-border-default"))
+                            .bg(color("--control-secondary-background-default"))
+                            .text_color(color("--control-secondary-text-default"))
+                            .text_size(px(16.))
+                            .cursor_pointer()
+                            .hover(|style| style.bg(color("--control-secondary-background-hover")))
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                plugins::update(|state| {
+                                    state.set_value(id, key, &serde_json::Value::from(next));
+                                });
+                                cx.notify();
+                            }))
+                            .child(glyph)
+                    };
+                    let shown = if current.fract() == 0. {
+                        format!("{current:.0}")
+                    } else {
+                        format!("{current}")
+                    };
+                    row(
+                        label_text,
+                        desc_text,
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(stepper(-1., "\u{2212}"))
+                            .child(
+                                div()
+                                    .min_w(px(40.))
+                                    .flex()
+                                    .justify_center()
+                                    .text_size(px(16.))
+                                    .text_color(color("--text-strong"))
+                                    .child(shown),
+                            )
+                            .child(stepper(1., "+")),
+                    )
+                }
             }
             Kind::Select { options, .. } => div()
                 .flex()

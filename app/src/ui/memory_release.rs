@@ -604,18 +604,24 @@ pub(crate) fn on_window_unfocused(weak: WeakEntity<Root>, window: &Window, cx: &
         let hide = HIDES.get() + 1;
         HIDES.set(hide);
         HIDDEN_AT.set(Some(Instant::now()));
-        if let Some(root) = weak.upgrade() {
-            let game_running = root.update(cx, |root, cx| {
-                root.release_memory(Hidden, cx);
-                root.game_mode_active()
-            });
-            schedule_hidden_purge(
-                root.downgrade(),
-                hide,
-                hidden_purge_after(game_running),
-                cx,
-            );
-        }
+        let weak_for_defer = weak.clone();
+        cx.defer(move |cx| {
+            if HIDES.get() != hide || !OCCLUDED.get() || !SHOWN.get() {
+                return;
+            }
+            if let Some(root) = weak_for_defer.upgrade() {
+                let game_running = root.update(cx, |root, cx| {
+                    root.release_memory(Hidden, cx);
+                    root.game_mode_active()
+                });
+                schedule_hidden_purge(
+                    root.downgrade(),
+                    hide,
+                    hidden_purge_after(game_running),
+                    cx,
+                );
+            }
+        });
     }
     let poll_gen = OCCLUSION_POLL_GEN.get().wrapping_add(1);
     OCCLUSION_POLL_GEN.set(poll_gen);

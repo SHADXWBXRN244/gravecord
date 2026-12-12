@@ -1232,10 +1232,8 @@ impl Root {
             &settings,
             now_ms,
         );
-        if !new_quests.is_empty() {
-            if settings.notify_on_new_quests
-                && let Some((title, body)) = new_quests_notification_text(&new_quests)
-            {
+        if !new_quests.is_empty() && settings.notify_on_new_quests {
+            if let Some((title, body)) = new_quests_notification_text(&new_quests) {
                 self.plugin_notify(
                     Notification {
                         title,
@@ -1243,7 +1241,7 @@ impl Root {
                         icon: None,
                         action: Action::OpenQuests,
                     },
-                    true,
+                    self.notification_focused,
                     cx,
                 );
             }
@@ -1253,15 +1251,11 @@ impl Root {
             );
         }
 
-        if settings.notify_on_new_excluded_quests
-            || settings.new_excluded_quest_alert_sound.is_some()
-        {
+        if settings.notify_on_new_excluded_quests {
             let new_excluded =
                 find_new_excluded_ids(prev_excluded, &self.quests.store.excluded_quests);
             if !new_excluded.is_empty() {
-                if settings.notify_on_new_excluded_quests
-                    && let Some((title, body)) = new_excluded_notification_text(&new_excluded)
-                {
+                if let Some((title, body)) = new_excluded_notification_text(&new_excluded) {
                     self.plugin_notify(
                         Notification {
                             title,
@@ -1269,7 +1263,7 @@ impl Root {
                             icon: None,
                             action: Action::OpenQuests,
                         },
-                        true,
+                        self.notification_focused,
                         cx,
                     );
                 }
@@ -1316,7 +1310,7 @@ impl Root {
             .ok()
             .is_some_and(|dt| {
                 let age_ms = chrono::Utc::now().timestamp_millis() - dt.timestamp_millis();
-                age_ms <= 5_000
+                age_ms <= 60_000
             });
         if !recently_completed {
             return;
@@ -1346,14 +1340,14 @@ impl Root {
                     icon: None,
                     action: Action::OpenQuests,
                 },
-                true,
+                self.notification_focused,
                 cx,
             );
+            play_alert_sound(
+                settings.quest_completed_alert_sound.as_deref(),
+                settings.quest_completed_alert_volume,
+            );
         }
-        play_alert_sound(
-            settings.quest_completed_alert_sound.as_deref(),
-            settings.quest_completed_alert_volume,
-        );
 
         let auto = current_auto();
         if auto.auto_claim_rewards
@@ -1452,7 +1446,7 @@ impl Root {
                     icon: None,
                     action: Action::OpenQuests,
                 },
-                false,
+                self.notification_focused,
                 cx,
             );
             cx.notify();
@@ -1472,7 +1466,7 @@ impl Root {
                     icon: None,
                     action: Action::OpenQuests,
                 },
-                true,
+                self.notification_focused,
                 cx,
             );
         } else {

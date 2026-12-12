@@ -313,6 +313,13 @@ impl State {
         }
     }
 
+    pub(super) fn open_submenu(&mut self, menu: Menu) {
+        self.menu_seq = self.menu_seq.wrapping_add(1);
+        self.menu_open = Some(menu);
+        self.pointer_in_trigger = None;
+        self.pointer_in_menu = Some(menu);
+    }
+
     pub(super) fn pointer_update(
         &mut self,
         menu: Menu,
@@ -2454,7 +2461,7 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         // What a row shows and does: its label, the icon in front of it, a beta badge, the tab it opens.
-        // A promotion's tab in More opens its collection.
+        // A promotion's tab in More opens its collection; an overflowed menu item opens its submenu.
         type Row = (
             String,
             Option<String>,
@@ -2462,6 +2469,7 @@ impl Root {
             Option<Tab>,
             Option<String>,
             Option<String>,
+            Option<Menu>,
         );
         let (left, entries): (f32, Vec<Row>) = match menu {
             Menu::Browse => (
@@ -2479,7 +2487,7 @@ impl Root {
                         "Collabs",
                         "Shop All",
                     ])
-                    .map(|label| (label.to_owned(), None, false, Some(Tab::Browse), None, None))
+                    .map(|label| (label.to_owned(), None, false, Some(Tab::Browse), None, None, None))
                     .collect(),
             ),
             Menu::GameShops => {
@@ -2488,7 +2496,7 @@ impl Root {
                     self.shop_nav_left(window, "game-shops"),
                     games
                         .into_iter()
-                        .map(|game| (game.name, game.icon, false, None, Some(game.id), None))
+                        .map(|game| (game.name, game.icon, false, None, Some(game.id), None, None))
                         .collect(),
                 )
             }
@@ -2514,6 +2522,7 @@ impl Root {
                                 option.tab,
                                 None,
                                 collection,
+                                option.menu,
                             )
                         })
                         .collect(),
@@ -2523,7 +2532,7 @@ impl Root {
         };
         let rows: Vec<AnyElement> = entries
             .into_iter()
-            .map(|(label, icon_url, beta, tab, game, collection)| {
+            .map(|(label, icon_url, beta, tab, game, collection, submenu)| {
                 let art = icon_url.and_then(|url| self.shop_img_box(&url, 32., 32.));
                 let offer = menu == Menu::Browse && label == OFFER_ELIGIBLE;
                 let shown = if game.is_some() || collection.is_some() {
@@ -2539,13 +2548,19 @@ impl Root {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    // A Game Shops row opens that game's storefront page; Game Servers opens Tab::GameServers.
+                    // A Game Shops row opens that game's storefront page; Game Servers opens Tab::GameServers;
+                    // overflowed menu items switch to their submenu.
                     .when(
-                        tab.is_some() || game.is_some() || collection.is_some(),
+                        tab.is_some() || game.is_some() || collection.is_some() || submenu.is_some(),
                         |row| {
                             row.cursor_pointer()
                                 .hover(|row| row.bg(color("--background-mod-subtle")))
                                 .on_click(cx.listener(move |this, _, _, cx| {
+                                    if let Some(sub) = submenu {
+                                        this.shop.open_submenu(sub);
+                                        cx.notify();
+                                        return;
+                                    }
                                     match (&game, &collection) {
                                         (Some(app), _) => {
                                             this.shop.close_menu();
@@ -2576,6 +2591,13 @@ impl Root {
                         row.child(div().flex_1()).child(div().ml(px(8.)).child(icon(
                             "shop_tag",
                             20.,
+                            "--interactive-text-default",
+                        )))
+                    })
+                    .when(submenu.is_some() && !offer, |row| {
+                        row.child(div().flex_1()).child(div().ml(px(8.)).child(icon(
+                            "chevron_right",
+                            16.,
                             "--interactive-text-default",
                         )))
                     })
@@ -3032,5 +3054,22 @@ mod nagbar_tests {
         // Second click toggles closed immediately.
         state.toggle_menu(Menu::GameShops);
         assert_eq!(state.menu_open, None);
+    }
+
+    #[test]
+    fn open_submenu_switches_menu_and_invalidates_stale_timers() {
+        let mut state = State::default();
+        let _ = state.pointer_update(Menu::More, false, true);
+        state.toggle_menu(Menu::More);
+        let _ = state.pointer_update(Menu::More, true, true);
+        let stale_leave = state
+            .pointer_update(Menu::More, true, false)
+            .expect("leaving More menu schedules timer");
+        state.open_submenu(Menu::GameShops);
+        assert_eq!(state.menu_open, Some(Menu::GameShops));
+        assert_eq!(state.pointer_in_trigger, None);
+        assert_eq!(state.pointer_in_menu, Some(Menu::GameShops));
+        assert!(!state.apply_menu_timer(stale_leave, Menu::More, false));
+        assert_eq!(state.menu_open, Some(Menu::GameShops));
     }
 }
