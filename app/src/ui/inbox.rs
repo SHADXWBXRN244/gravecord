@@ -14,6 +14,14 @@ use gpui::{
 use serde_json::Value;
 
 const WIDTH: f32 = 560.;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MessageRow {
+    Inbox,
+    Scheduled,
+    Plugin,
+}
+
 /// `upsellImage_jMz1Ee` and `upsellImage_XzStbz`, and the demo message's Wumpus.
 const BOOKMARKS_PICTURE: &str = "https://cdn.discordapp.com/assets/content/bd0327359da757ec3765798e53afa43e172da33e2255bf985c3667f9ff57c8cb.svg";
 const SCHEDULED_PICTURE: &str = "https://cdn.discordapp.com/assets/content/c5582c3bbb97001b8a0f4686a09a93c734eef416f3d0e3c83eba4b6e8bbee2c2.svg";
@@ -199,6 +207,60 @@ fn opening_tab(account: Option<u64>, chosen: Option<InboxTab>, keywords_on: bool
     }
 }
 
+fn scheduled_status(local: chrono::DateTime<chrono::Local>) -> String {
+    let timestamp = dc_intl::Arg::When {
+        date: super::timestamps::long_date(local).into(),
+        time: super::settings::prefs::clock(&local).into(),
+    };
+    dc_intl::format("CvHu/j", &[("timestamp", timestamp)])
+}
+
+fn scheduled_preview(
+    item: &dc_state::scheduled_message::ScheduledMessageSend,
+    me: Option<&dc_state::User>,
+) -> Option<Message> {
+    let mut record = item.record.clone();
+    if !record.is_object() && me.is_some() {
+        record = serde_json::json!({});
+    }
+    let object = record.as_object_mut()?;
+    let author = me.filter(|me| item.user_id.is_none_or(|id| id == me.id));
+    if let Some(user) = author
+        && !object.get("author").is_some_and(Value::is_object)
+    {
+        object.insert(
+            "author".into(),
+            serde_json::json!({
+                "id":user.id.to_string(),"username":user.username
+            }),
+        );
+    }
+    object.insert(
+        "timestamp".into(),
+        Value::String(item.send_at_timestamp.clone()),
+    );
+    object
+        .entry("id")
+        .or_insert_with(|| Value::String(item.scheduled_message_id.to_string()));
+    if let Some(channel) = item.create_args.channel_id {
+        object.insert("channel_id".into(), Value::String(channel.to_string()));
+    }
+    if let Some(flags) = item.create_args.flags {
+        object.insert("flags".into(), Value::from(flags));
+    }
+    if !item.create_args.content.is_empty() {
+        object.insert(
+            "content".into(),
+            Value::String(item.create_args.content.clone()),
+        );
+    }
+    let mut preview = Message::from_value(&record)?;
+    if let Some(user) = author.filter(|me| me.id == preview.author.id) {
+        preview.author = user.clone();
+    }
+    Some(preview)
+}
+
 /// One saved message from the saved-messages answer: the message and its reminder time, if any.
 pub(super) fn saved_entries(body: &Value) -> Vec<(Message, Option<String>)> {
     body["reminders"]
@@ -342,6 +404,7 @@ impl Root {
 
     pub(super) fn toggle_inbox(&mut self, cx: &mut Context<Self>) {
         self.leave_mentions();
+        self.schedule.edit = None;
         if self.inbox.take().is_none() {
             self.close_competing_popouts(super::keyboard::Layer::Inbox);
             // `onOpen` of the inbox button (module 113367 `Vc`): the overdue reminders' notice stops.
@@ -383,6 +446,7 @@ impl Root {
 
     fn set_inbox_tab(&mut self, tab: InboxTab, cx: &mut Context<Self>) {
         if self.inbox != Some(tab) {
+            self.schedule.edit = None;
             self.leave_mentions();
         }
         self.inbox = Some(tab);
@@ -932,30 +996,44 @@ impl Root {
         // Inbox cards can belong to another server. Use the card's channel while resolving roles.
         let channel = self.inbox_message_channel.replace(Some(message.channel_id));
         let width = self.media_width_override.replace(Some(308.));
-        let offset = self.block_offset_override.replace(crate::inline::PINNED_BLOCK_OFFSET);
+        let offset = self
+            .block_offset_override
+            .replace(crate::inline::PINNED_BLOCK_OFFSET);
         let preview = match self.reply_reference(message) {
-            Some(super::Reference::Loaded(target)) if self.client_side_block_reply_display(
-                target.author.id, self.mention_guild().map(|guild| guild.id),
-            ).is_some() => None,
+            Some(super::Reference::Loaded(target))
+                if self
+                    .client_side_block_reply_display(
+                        target.author.id,
+                        self.mention_guild().map(|guild| guild.id),
+                    )
+                    .is_some() =>
+            {
+                None
+            }
             Some(super::Reference::Loaded(target)) => {
                 let mention = message.mention_user_ids.contains(&target.author.id);
-                Some(self.reply_preview(message.id, &target, mention, false, None).into_any_element())
+                Some(
+                    self.reply_preview(message.id, &target, mention, false, None)
+                        .into_any_element(),
+                )
             }
             Some(super::Reference::Deleted) => Some(self.reply_missing(message.id, true, false)),
-            Some(super::Reference::NotLoaded { .. }) => Some(self.reply_missing(message.id, false, false)),
+            Some(super::Reference::NotLoaded { .. }) => {
+                Some(self.reply_missing(message.id, false, false))
+            }
             None => None,
         };
         let body = (!message.content.is_empty() && !self.hides_inline_media_content(message))
             .then(|| self.content_in(message, cx));
         let content = div()
-            .children(preview)
+            .debug_selector(|| "inbox-message-body".to_owned())
             .children(body)
             .children(self.forwarded_block(message, cx))
             .children(self.accessories(message, cx));
         self.block_offset_override.set(offset);
         self.media_width_override.set(width);
         self.inbox_message_channel.set(channel);
-        self.inbox_message_with(message, content, cx)
+        self.inbox_message_row(message, preview, content, MessageRow::Inbox, cx)
     }
 
     /// The same, with the content drawn by the caller.
@@ -965,10 +1043,35 @@ impl Root {
         content: impl IntoElement,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let jump = message.clone();
-        let guild = self.stores.guild_of_channel(message.channel_id).map(|g| g.id);
-        let avatar = self.images.get(&avatar_source(&message.author).0).cloned();
-        let time = super::settings::prefs::clock(&message.local_time());
+        self.inbox_message_row(message, None, content, MessageRow::Plugin, cx)
+    }
+
+    /// The Inbox has a separate Jump button. Keep the whole-row shortcut
+    /// only in plugin views, so clicking a role or selecting text stays here.
+    fn inbox_message_row(
+        &self,
+        message: &Message,
+        reply: Option<AnyElement>,
+        content: impl IntoElement,
+        row_kind: MessageRow,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let guild = self
+            .stores
+            .guild_of_channel(message.channel_id)
+            .map(|g| g.id);
+        let avatar_key = self.guild_avatar_source_in(&message.author, guild).0;
+        let avatar = self
+            .images
+            .get(&avatar_key)
+            .or_else(|| self.images.get(&avatar_source(&message.author).0))
+            .cloned();
+        let time = if row_kind == MessageRow::Scheduled {
+            super::header_time(message.local_time(), chrono::Local::now())
+        } else {
+            super::settings::prefs::clock(&message.local_time())
+        };
+        let offset = if reply.is_some() { 22. } else { 0. };
         div()
             .id(SharedString::from(format!("inbox-message-{}", message.id)))
             .relative()
@@ -976,32 +1079,50 @@ impl Root {
             .pl(px(72.))
             .pr(px(16.))
             .py(px(2.))
-            .cursor_pointer()
-            // The message itself jumps to it, like the Jump button.
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.inbox = None;
-                this.jump_to_message_checked(&jump, cx);
+            .min_h(px(48. + offset))
+            .when(row_kind == MessageRow::Plugin, |row| {
+                let jump = message.clone();
+                row.cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.inbox = None;
+                        this.jump_to_message_checked(&jump, cx);
+                    }))
+            })
+            .children(reply.map(|line| {
+                div()
+                    .debug_selector(|| "inbox-reply-preview".into())
+                    .mb(px(4.))
+                    .child(line)
             }))
             .child(
                 div()
+                    .debug_selector(|| "inbox-message-avatar".into())
                     .absolute()
                     .left(px(16.))
-                    .top(px(4.))
+                    .top(px(4. + offset))
                     .size(px(40.))
                     .rounded_full()
                     .children(avatar.map(|image| img(image).size(px(40.)).rounded_full())),
             )
             .child(
                 div()
+                    .debug_selector(|| "inbox-message-header".into())
                     .h(px(22.))
                     .flex()
                     .items_center()
                     .child(
                         div()
+                            .min_w(px(0.))
+                            .truncate()
                             .font_weight(FontWeight(500.))
-                            .text_color(self.guild_author_color_for(guild, message.author.id, "--text-strong"))
+                            .text_color(self.guild_author_color_for(
+                                guild,
+                                message.author.id,
+                                "--text-strong",
+                            ))
                             .child(self.guild_display_name_in(guild, &message.author)),
                     )
+                    .children(self.message_author_tag(message, cx))
                     .child(
                         div()
                             .ml(px(8.))
@@ -1035,6 +1156,7 @@ impl Root {
     ) -> AnyElement {
         div()
             .id(SharedString::from(id))
+            .debug_selector(move || name.to_owned())
             .size(px(32.))
             .rounded(px(8.))
             .border_1()
@@ -1452,6 +1574,176 @@ impl Root {
             ),
             demo,
         )
+    }
+
+    /// Scheduled Inbox row (713024, s1). The preview does not exist in chat yet.
+    fn scheduled_card(
+        &self,
+        item: &dc_state::scheduled_message::ScheduledMessageSend,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = item.scheduled_message_id;
+        let time = item.send_at_timestamp.clone();
+        let pending = self
+            .stores
+            .scheduled_messages
+            .get_messages_pending_removal()
+            .contains(&id);
+        let editing = self.schedule.edit.as_ref().filter(|edit| edit.id == id);
+        let preview = scheduled_preview(item, self.stores.current_user.as_ref());
+        let mut actions = Vec::new();
+        if !pending && !editing.is_some_and(|e| e.saving) {
+            for (action, image, label) in [
+                ("send-now", "send_message", "JLba51"),
+                ("edit", "settings_edit_pencil", "ZXE1s4"),
+                ("edit-time", "webhook_clock", "SBcdAN"),
+                ("cancel", "inbox_remove", "O3sL8F"),
+            ] {
+                let when = time.clone();
+                let button = div()
+                    .id(SharedString::from(format!("scheduled-{action}-{id}")))
+                    .debug_selector(move || format!("scheduled-{action}"))
+                    .size(px(32.))
+                    .rounded(px(8.))
+                    .flex_none()
+                    .border_1()
+                    .border_color(color("--control-secondary-border-default"))
+                    .bg(color("--control-secondary-background-default"))
+                    .hover(|s| s.bg(color("--control-secondary-background-hover")))
+                    .cursor_pointer()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(icon(image, 16., "--control-secondary-text-default"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if this
+                            .stores
+                            .scheduled_messages
+                            .get_messages_pending_removal()
+                            .contains(&id)
+                        {
+                            return;
+                        }
+                        match action {
+                            "send-now" => this.send_now_scheduled_message(id, cx),
+                            "edit" => this.edit_scheduled_text(id, window, cx),
+                            "edit-time" => this.open_update_scheduled_modal(id, &when, window, cx),
+                            "cancel" => this.cancel_scheduled_message(id, cx),
+                            _ => unreachable!(),
+                        }
+                    }));
+                actions.push(
+                    self.with_tip(
+                        format!("scheduled-{action}-tip-{id}"),
+                        super::tooltip::Tip::text(dc_intl::t(label), super::tooltip::Side::Top),
+                        button,
+                        cx,
+                    )
+                    .into_any_element(),
+                );
+            }
+        }
+        let error = dc_state::scheduled_message::state_message(item.state)
+            .filter(|(error, _)| *error)
+            .map(|(_, message)| message);
+        let status = if let Some(message) = error {
+            dc_intl::tr(message).to_string()
+        } else {
+            chrono::DateTime::parse_from_rfc3339(&time)
+                .map(|stamp| scheduled_status(stamp.with_timezone(&chrono::Local)))
+                .unwrap_or(time)
+        };
+        let header = match preview.as_ref() {
+            Some(message) => self.inbox_channel_header(message, actions),
+            None => div()
+                .flex()
+                .justify_end()
+                .gap(px(8.))
+                .p(px(12.))
+                .children(actions)
+                .into_any_element(),
+        };
+        let content = if let Some(edit) = editing {
+            self.edit_box(super::EditBox::Scheduled(edit), cx)
+                .into_any_element()
+        } else if let Some(message) = preview.as_ref() {
+            let width = self.media_width_override.replace(Some(308.));
+            let channel = self.inbox_message_channel.replace(Some(message.channel_id));
+            let content = self.content_in(message, cx).into_any_element();
+            self.inbox_message_channel.set(channel);
+            self.media_width_override.set(width);
+            content
+        } else {
+            div()
+                .child(item.create_args.content.clone())
+                .into_any_element()
+        };
+        let body = if let Some(message) = preview.as_ref() {
+            self.inbox_message_row(message, None, content, MessageRow::Scheduled, cx)
+        } else {
+            div().p(px(12.)).child(content).into_any_element()
+        };
+        div()
+            .id(SharedString::from(format!("scheduled-row-{id}")))
+            .mb(px(16.))
+            .rounded(px(12.))
+            .border_1()
+            .border_color(color("--border-subtle"))
+            .bg(color("--background-surface-higher"))
+            .overflow_hidden()
+            .child(
+                div()
+                    .debug_selector(|| "scheduled-status".into())
+                    .px(px(12.))
+                    .py(px(10.))
+                    .bg(color("--background-surface-high"))
+                    .border_b_1()
+                    .border_color(color("--border-subtle"))
+                    .flex()
+                    .justify_center()
+                    .gap(px(6.))
+                    .items_center()
+                    .text_size(px(12.))
+                    .text_color(color(if error.is_some() {
+                        "--text-feedback-critical"
+                    } else {
+                        "--text-muted"
+                    }))
+                    .child(icon("webhook_clock", 14., "--icon-subtle"))
+                    .child(status)
+                    .when(
+                        item.create_args.flags.unwrap_or_default()
+                            & dc_state::SUPPRESS_NOTIFICATIONS_FLAG
+                            != 0,
+                        |row| {
+                            row.child(self.with_tip(
+                                format!("scheduled-silent-tip-{id}"),
+                                super::tooltip::Tip::text(
+                                    dc_intl::t("RO/KYj"),
+                                    super::tooltip::Side::Top,
+                                ),
+                                icon("bell_z", 14., "--icon-subtle"),
+                                cx,
+                            ))
+                        },
+                    ),
+            )
+            .child(header)
+            .child(body)
+            .children(
+                item.attachment_uploads
+                    .iter()
+                    .filter_map(|upload| upload.filename.clone())
+                    .map(|name| {
+                        div()
+                            .px(px(12.))
+                            .pb(px(8.))
+                            .text_size(px(12.))
+                            .text_color(color("--text-subtle"))
+                            .child(name)
+                    }),
+            )
+            .into_any_element()
     }
 
     fn scheduled_empty(&self) -> AnyElement {
@@ -1954,160 +2246,12 @@ impl Root {
                     .collect()
             }
             InboxTab::Scheduled => {
-                let mut rows: Vec<_> = self
-                    .stores
-                    .scheduled_messages
-                    .get_scheduled_messages_for_inbox()
-                    .values()
-                    .collect();
+                let rows = self.stores.scheduled_messages.sorted_for_inbox();
                 if rows.is_empty() {
                     vec![self.scheduled_empty()]
                 } else {
-                    rows.sort_by(|a, b| a.send_at_timestamp.cmp(&b.send_at_timestamp));
                     rows.into_iter()
-                        .map(|item| {
-                            let id = item.scheduled_message_id;
-                            let text = item.create_args.content.clone();
-                            let when = item.send_at_timestamp.clone();
-                            let when_edit = when.clone();
-                            div()
-                                .id(SharedString::from(format!("scheduled-row-{id}")))
-                                .rounded(px(8.))
-                                .border_1()
-                                .border_color(color("--border-subtle"))
-                                .bg(color("--background-surface-higher"))
-                                .p(px(12.))
-                                .flex()
-                                .flex_col()
-                                .gap(px(8.))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .justify_between()
-                                        .gap(px(8.))
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .items_center()
-                                                .gap(px(6.))
-                                                .child(icon("webhook_clock", 14., "--icon-subtle"))
-                                                .child(
-                                                    div()
-                                                        .text_size(px(12.))
-                                                        .font_weight(FontWeight(600.))
-                                                        .text_color(color("--text-muted"))
-                                                        .child(when),
-                                                ),
-                                        )
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .items_center()
-                                                .gap(px(6.))
-                                                .child(
-                                                    div()
-                                                        .id(SharedString::from(format!(
-                                                            "scheduled-send-now-{id}"
-                                                        )))
-                                                        .px(px(8.))
-                                                        .py(px(4.))
-                                                        .rounded(px(6.))
-                                                        .bg(color(
-                                                            "--control-primary-background-default",
-                                                        ))
-                                                        .cursor_pointer()
-                                                        .text_size(px(12.))
-                                                        .font_weight(FontWeight(600.))
-                                                        .text_color(color("--white"))
-                                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                                            this.send_now_scheduled_message(id, cx);
-                                                        }))
-                                                        .child(dc_intl::t("JLba51")),
-                                                )
-                                                .child(
-                                                    // Module 713024 `s1` -> module 970244 `CI` -> module 23395 Edit schedule time.
-                                                    self.with_tip(
-                                                        format!("scheduled-edit-time-tip-{id}"),
-                                                        super::tooltip::Tip::text(
-                                                            dc_intl::t("SBcdAN"),
-                                                            super::tooltip::Side::Top,
-                                                        ),
-                                                        div()
-                                                            .id(SharedString::from(format!(
-                                                                "scheduled-edit-time-{id}"
-                                                            )))
-                                                            .px(px(8.))
-                                                            .py(px(4.))
-                                                            .rounded(px(6.))
-                                                            .bg(color(
-                                                                "--control-secondary-background-default",
-                                                            ))
-                                                            .hover(|s| {
-                                                                s.bg(color(
-                                                                    "--control-secondary-background-hover",
-                                                                ))
-                                                            })
-                                                            .cursor_pointer()
-                                                            .flex()
-                                                            .items_center()
-                                                            .gap(px(4.))
-                                                            .text_size(px(12.))
-                                                            .font_weight(FontWeight(500.))
-                                                            .text_color(color(
-                                                                "--control-secondary-text-default",
-                                                            ))
-                                                            .child(icon(
-                                                                "webhook_clock",
-                                                                14.,
-                                                                "--control-secondary-text-default",
-                                                            ))
-                                                            .on_click(cx.listener(
-                                                                move |this, _, window, cx| {
-                                                                    this.open_update_scheduled_modal(
-                                                                        id,
-                                                                        &when_edit,
-                                                                        window,
-                                                                        cx,
-                                                                    );
-                                                                },
-                                                            )),
-                                                        cx,
-                                                    ),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .id(SharedString::from(format!(
-                                                            "scheduled-cancel-{id}"
-                                                        )))
-                                                        .px(px(8.))
-                                                        .py(px(4.))
-                                                        .rounded(px(6.))
-                                                        .bg(color(
-                                                            "--control-secondary-background-default",
-                                                        ))
-                                                        .cursor_pointer()
-                                                        .text_size(px(12.))
-                                                        .font_weight(FontWeight(500.))
-                                                        .text_color(color(
-                                                            "--control-secondary-text-default",
-                                                        ))
-                                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                                            this.cancel_scheduled_message(id, cx);
-                                                        }))
-                                                        .child(dc_intl::t("ETE/oC")),
-                                                ),
-                                        ),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(14.))
-                                        .line_height(px(20.))
-                                        .text_color(color("--text-default"))
-                                        .child(text),
-                                )
-                                .into_any_element()
-                        })
+                        .map(|item| self.scheduled_card(item, cx))
                         .collect()
                 }
             }
@@ -2856,6 +3000,24 @@ mod tests {
         );
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].1.as_deref(), Some("2026-11-08T03:00:00+00:00"));
+    }
+
+    #[test]
+    fn scheduled_cards_use_the_destination_and_latest_text_without_mutating_the_preview() {
+        let mut item = dc_state::scheduled_message::ScheduledMessageSend::from_value(&json!({
+            "scheduled_message_id":"9", "send_at_timestamp":"2026-12-14T05:00:00Z",
+            "create_args":{"channel_id":"7","content":"updated","flags":4096},
+            "message_preview":{"content":"old","author":{"id":"1","username":"me"}}
+        }))
+        .unwrap();
+        let preview = scheduled_preview(&item, None).unwrap();
+        assert_eq!((preview.id, preview.channel_id), (9, 7));
+        assert_eq!(preview.content, "updated");
+        assert_eq!(preview.flags, dc_state::SUPPRESS_NOTIFICATIONS_FLAG);
+        assert!(item.record.get("flags").is_none());
+        assert_eq!(item.record["content"], "old");
+        item.record = Value::Null;
+        assert!(scheduled_preview(&item, None).is_none());
     }
 
     #[test]
