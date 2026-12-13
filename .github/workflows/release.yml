@@ -89,11 +89,15 @@ jobs:
         run: |
           git checkout -B main
           $tag = "${{ inputs.tag || github.ref_name }}"
-          $releaseVersion = $tag.TrimStart('v')
-          if ($releaseVersion -match '^\d+\.\d+\.\d+(\.\d+)?(-[0-9A-Za-z.]+)?$') {
-            cargo xtask package --version $releaseVersion
+          if ($tag -eq "nightly" -or $tag -like "*nightly*") {
+            cargo xtask package --channel nightly
           } else {
-            cargo xtask package
+            $releaseVersion = $tag.TrimStart('v')
+            if ($releaseVersion -match '^\d+\.\d+\.\d+(\.\d+)?(-[0-9A-Za-z.]+)?$') {
+              cargo xtask package --version $releaseVersion
+            } else {
+              cargo xtask package
+            }
           }
           $dist = Join-Path (Split-Path $PWD -Parent) "gravecord-dist"
           $zipOut = Join-Path $PWD "gravecord-portable.zip"
@@ -105,6 +109,8 @@ jobs:
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           name: Gravecord ${{ inputs.tag || github.ref_name }}
+          prerelease: ${{ contains(inputs.tag || github.ref_name, 'nightly') }}
+          make_latest: ${{ contains(inputs.tag || github.ref_name, 'nightly') && 'false' || 'true' }}
           body: |
             > **Важно:** Автообновления приходят **только на прямую установку** (`gravecord-setup.exe`). На portable-версию (`gravecord-portable.zip`) автообновления не приходят.
           files: |
