@@ -1338,7 +1338,7 @@ impl Root {
             .flex()
             .items_center()
             .justify_center()
-            .child(self.anchor_probe("call-soundboard"))
+            .child(self.anchor_probe(super::soundboard::CALL_BUTTON))
             .when(soundboard_disabled, |d| d.opacity(0.45))
             .when(soundboard_open, |d| d.bg(gpui::hsla(0., 0., 1., 0.1)))
             .when(!soundboard_disabled, |d| {

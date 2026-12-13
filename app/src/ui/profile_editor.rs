@@ -712,6 +712,7 @@ impl Root {
                     .as_array()
                     .map(|list| list.iter().filter_map(shop_data::parse_product).collect())
                     .unwrap_or_default();
+                self.shop_seed_effects(&body);
             }
             "categories" => {
                 open.offers = body["categories"]
@@ -720,6 +721,7 @@ impl Root {
                     .flatten()
                     .flat_map(|category| shop_data::parse_category(category).products)
                     .collect();
+                self.shop_seed_effects(&body);
             }
             "save" => {
                 let ok = body["ok"] == true || body["refused"] == true;

@@ -248,11 +248,16 @@ impl Root {
             .as_str()
             .and_then(|s| s.parse::<Id>().ok())
             .unwrap_or(user_id);
+        let resolved_name = self.soundboard_sound_name(&sound_id);
         let sound_name = payload["sound_name"]
             .as_str()
+            .filter(|s| !s.is_empty())
             .map(str::to_owned)
-            .or_else(|| self.soundboard_sound_name(&sound_id))
+            .or(resolved_name.clone())
             .unwrap_or_else(|| sound_id.clone());
+        if resolved_name.is_none() {
+            self.soundboard_request();
+        }
         let source_guild_id = payload["source_guild_id"]
             .as_str()
             .unwrap_or("0")
@@ -292,6 +297,15 @@ impl Root {
         })
         .detach();
         cx.notify();
+    }
+
+    fn soundboard_echo_display_name(&self, entry: &EchoEntry) -> String {
+        if entry.sound_name == entry.sound_id
+            && let Some(name) = self.soundboard_sound_name(&entry.sound_id)
+        {
+            return name;
+        }
+        entry.sound_name.clone()
     }
 
     fn soundboard_sound_name(&self, sound_id: &str) -> Option<String> {
@@ -880,7 +894,7 @@ impl Root {
                                             .line_height(px(18.))
                                             .font_weight(FontWeight(500.))
                                             .text_color(color("--text-strong"))
-                                            .child(entry.sound_name.clone()),
+                                            .child(self.soundboard_echo_display_name(&entry)),
                                     )
                                     .child(
                                         div()
@@ -932,7 +946,7 @@ impl Root {
                         .line_height(px(18.))
                         .font_weight(FontWeight(500.))
                         .text_color(color("--text-strong"))
-                        .child(entry.sound_name.clone()),
+                        .child(self.soundboard_echo_display_name(&entry)),
                 )
                 .child(div().w(px(1.)).h(px(20.)).bg(color("--border-subtle")))
                 .child(

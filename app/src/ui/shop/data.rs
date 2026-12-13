@@ -239,7 +239,21 @@ fn parse_items_list(value: &serde_json::Value) -> Vec<Item> {
                     asset: item["asset"].as_str().unwrap_or_default().to_owned(),
                     label: item["label"].as_str().unwrap_or_default().to_owned(),
                     palette: item["palette"].as_str().unwrap_or_default().to_owned(),
-                    thumbnail: item["thumbnailPreviewSrc"].as_str().map(str::to_owned),
+                    thumbnail: [
+                        "thumbnailPreviewSrc",
+                        "thumbnail_preview_src",
+                        "reducedMotionSrc",
+                        "reduced_motion_src",
+                        "staticFrameSrc",
+                        "static_frame_src",
+                    ]
+                    .into_iter()
+                    .find_map(|key| {
+                        item[key]
+                            .as_str()
+                            .filter(|value| !value.is_empty())
+                            .map(str::to_owned)
+                    }),
                     layers: item["layers"]
                         .as_array()
                         .map(|list| {

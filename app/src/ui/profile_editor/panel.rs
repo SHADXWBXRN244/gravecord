@@ -514,9 +514,14 @@ impl Root {
                     .bg(solid("--background-base-low"))
                     .overflow_hidden()
                     .children(
-                        skeleton
-                            .clone()
-                            .map(|image| img(image).size_full().object_fit(gpui::ObjectFit::Cover)),
+                        skeleton.clone().map(|image| {
+                            img(image)
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .size_full()
+                                .object_fit(gpui::ObjectFit::Cover)
+                        }),
                     )
                     .children(self.profile_editor_art(effect, Kind::Effect, 60., 88.)),
             )
@@ -539,8 +544,14 @@ impl Root {
                     .bg(solid("--background-base-low"))
                     .overflow_hidden()
                     .children(
-                        skeleton
-                            .map(|image| img(image).size_full().object_fit(gpui::ObjectFit::Cover)),
+                        skeleton.map(|image| {
+                            img(image)
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .size_full()
+                                .object_fit(gpui::ObjectFit::Cover)
+                        }),
                     )
                     .children(self.profile_editor_art(frame, Kind::Frame, 60., 60.)),
             )

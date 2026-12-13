@@ -287,12 +287,14 @@ impl Root {
             // Nothing of the call that is left goes on in the next one: the streams watched and sent there end.
             self.streams_stop_all(cx);
             self.instant_screenshare_on_voice_end();
+            self.speaking.clear();
         }
         self.soundboard_stop();
         self.soundboard_echo.set_channel(Some(channel));
         // A new connection of this session (`S = null`): the notice of a call taken elsewhere goes.
         self.vv.notices.clear();
         info!("joining voice");
+        self.soundboard_request();
         crate::sounds::prefetch_call_sounds();
         self.open_call(guild, channel);
         super::voice_panel::rtc_debug::on_voice_channel_select(Some(channel), cx);
@@ -633,6 +635,7 @@ impl Root {
         if self.call.is_some() {
             info!(at = %std::panic::Location::caller(), tell, "voice call ended");
         }
+        self.speaking.clear();
         self.soundboard_stop();
         self.soundboard_echo.set_channel(None);
         self.streams_stop_all(cx);
@@ -902,6 +905,7 @@ impl Root {
                 self.rtc_step();
             }
             dc_voice::Event::ClientDisconnected { user_id } => {
+                self.speaking.remove(&user_id);
                 if let Some(call) = self.call.as_mut() {
                     call.rtc_users.retain(|user| *user != user_id);
                 }

@@ -65,12 +65,21 @@ fn entries(
                 continue;
             }
         }
-        let items = product.items.iter().chain(
-            product
-                .bundled
-                .iter()
-                .flat_map(|bundled| bundled.items.iter()),
-        );
+        let items = product
+            .items
+            .iter()
+            .chain(
+                product
+                    .variants
+                    .iter()
+                    .flat_map(|variant| variant.items.iter()),
+            )
+            .chain(
+                product
+                    .bundled
+                    .iter()
+                    .flat_map(|bundled| bundled.items.iter()),
+            );
         for item in items.filter(|item| item.kind == kind.item_kind()) {
             let Ok(sku) = item.sku_id.parse::<u64>() else {
                 continue;
@@ -191,6 +200,12 @@ impl Root {
         if kind != Kind::Decoration {
             for url in &entry.art {
                 art.extend(self.picker_image(url));
+            }
+            if art.is_empty()
+                && kind == Kind::Effect
+                && let Some(url) = self.effect_store_art_url(sku, false)
+            {
+                art.extend(self.picker_image(&url));
             }
         }
         let wide = kind == Kind::Nameplate;
@@ -1202,6 +1217,9 @@ impl Root {
             if let Some(image) = self.shop_img(&url) {
                 out.push(
                     img(image)
+                        .absolute()
+                        .top_0()
+                        .left_0()
                         .w(px(width))
                         .h(px(height))
                         .object_fit(ObjectFit::Cover)
@@ -1209,36 +1227,46 @@ impl Root {
                 );
             }
         }
-        if out.is_empty() && kind == Kind::Effect {
-            let fallback_url = self
-                .profile_effects
-                .borrow()
-                .store
-                .get(key)
-                .and_then(|effect| {
-                    [
-                        effect.thumbnail_preview_src.as_str(),
-                        effect.reduced_motion_src.as_str(),
-                        effect.static_frame_src.as_deref().unwrap_or(""),
-                    ]
-                    .into_iter()
-                    .chain(effect.layers.iter().map(|layer| layer.src.as_str()))
-                    .find(|url| !url.is_empty())
-                    .map(str::to_owned)
-                });
-            if let Some(url) = fallback_url
-                && let Some(image) = self.shop_img(&url)
-            {
-                out.push(
-                    img(image)
-                        .w(px(width))
-                        .h(px(height))
-                        .object_fit(ObjectFit::Cover)
-                        .into_any_element(),
-                );
-            }
+        if out.is_empty()
+            && kind == Kind::Effect
+            && let Some(url) = self.effect_store_art_url(key, true)
+            && let Some(image) = self.shop_img(&url)
+        {
+            out.push(
+                img(image)
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .w(px(width))
+                    .h(px(height))
+                    .object_fit(ObjectFit::Cover)
+                    .into_any_element(),
+            );
         }
         out
+    }
+
+    fn effect_store_art_url(&self, sku: u64, allow_layers: bool) -> Option<String> {
+        self.profile_effects
+            .borrow()
+            .store
+            .get(sku)
+            .and_then(|effect| {
+                [
+                    effect.thumbnail_preview_src.as_str(),
+                    effect.reduced_motion_src.as_str(),
+                    effect.static_frame_src.as_deref().unwrap_or(""),
+                ]
+                .into_iter()
+                .chain(
+                    allow_layers
+                        .then(|| effect.layers.iter().map(|layer| layer.src.as_str()))
+                        .into_iter()
+                        .flatten(),
+                )
+                .find(|url| !url.is_empty())
+                .map(str::to_owned)
+            })
     }
 
     /// Writes the picker's choice into the pending changes and closes it. A choice equal to the saved value

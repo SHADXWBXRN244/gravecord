@@ -1114,7 +1114,7 @@ impl Root {
     /// The call picker's top left corner in the window: over the call bar's button (module 533978: the picker
     /// `Popout` of module 265872, `position: "top"`, `spacing: 16`, inverted and nudged into the window as module
     /// 623646 places it) when it came from there, or beside the panel otherwise.
-    fn call_picker_origin(&self, viewport: gpui::Size<gpui::Pixels>) -> (f32, f32) {
+    fn call_picker_origin(&self, viewport: gpui::Size<gpui::Pixels>, picker_height: f32) -> (f32, f32) {
         let anchor = self
             .soundboard
             .from_call_bar
@@ -1130,13 +1130,16 @@ impl Root {
                     },
                     gpui::Size {
                         width: PICKER_WIDTH,
-                        height: PICKER_HEIGHT,
+                        height: picker_height,
                     },
                     super::reference_layer::plain(viewport),
                 );
                 (placed.at.x, placed.at.y)
             }
-            None => (PICKER_LEFT, picker_top(f32::from(viewport.height))),
+            None => (
+                PICKER_LEFT,
+                (f32::from(viewport.height) - PICKER_BOTTOM - picker_height).max(0.),
+            ),
         }
     }
 
@@ -1185,7 +1188,7 @@ impl Root {
     }
 
     /// The defaults, and every server's sounds once per session (op 31).
-    fn soundboard_request(&mut self) {
+    pub(in crate::ui) fn soundboard_request(&mut self) {
         if !self.soundboard.defaults_requested {
             self.soundboard.defaults_requested = true;
             let _ = self.requests.send(Request::Fetch {
@@ -1608,6 +1611,7 @@ impl Root {
                     .size_full()
                     .px(px(8.))
                     .rounded(px(8.))
+                    .overflow_hidden()
                     .border_1()
                     .border_color(if focused {
                         onyx("--border-subtle")
@@ -1619,20 +1623,19 @@ impl Root {
                     .items_center()
                     .justify_center()
                     .gap(px(8.))
+                    .when_some(picture, |this, picture| {
+                        this.child(div().size(px(20.)).flex_none().child(img(picture).size(px(20.))))
+                    })
                     .child(
                         div()
-                            .size(px(20.))
-                            .flex_none()
-                            .children(picture.map(|picture| img(picture).size(px(20.)))),
-                    )
-                    .child(
-                        div()
+                            .min_w(px(0.))
                             .text_size(px(12.))
                             .line_height(px(16.))
                             .font_weight(FontWeight(500.))
                             .text_color(onyx("--text-strong"))
                             .whitespace_nowrap()
                             .overflow_hidden()
+                            .text_ellipsis()
                             .child(sound.name.clone()),
                     ),
             )
@@ -1742,10 +1745,12 @@ impl Root {
             return Vec::new();
         }
         let total_height = BASE_HEIGHT + if has_locked { UPSELL_HEIGHT } else { 0. };
-        let left = f32::from(anchor.left()) + f32::from(anchor.size.width) / 2.
+        let (ox, oy) = self.call_origin();
+        let left = (f32::from(anchor.left()) + f32::from(anchor.size.width) / 2.
             - WIDTH / 2.
-            - self.combined_sidebar_width();
-        let top = f32::from(anchor.top()) - 17. - total_height - 32.;
+            - ox)
+            .max(8.);
+        let top = (f32::from(anchor.top()) - 17. - total_height - oy).max(8.);
         let rows: Vec<AnyElement> = if loading {
             // Module 662080 `H`: 6-item 148x40 loading shimmer skeleton in 2 rows of 3.
             (0..2)
@@ -2206,9 +2211,14 @@ impl Root {
         } else {
             base.clone()
         };
+        let picker_height = if gift {
+            PICKER_HEIGHT
+        } else {
+            PICKER_HEIGHT.min((f32::from(window.viewport_size().height) - 90.).max(260.))
+        };
         let notice = !gift && self.upsell_wanted();
         let list_top = if notice { head + NOTICE_HEIGHT } else { head };
-        let list_height = PICKER_HEIGHT - list_top;
+        let list_height = picker_height - list_top;
         let shown_tops = tops(&shown, &self.soundboard.collapsed);
         let scrolled = -f32::from(scroll.offset().y);
         let active = (!searching).then(|| active_section(&shown_tops, scrolled));
@@ -2313,9 +2323,9 @@ impl Root {
             .left_0()
             .top(px(HEADER_HEIGHT + 1.))
             .w(px(RAIL_WIDTH))
-            .h(px(PICKER_HEIGHT - HEADER_HEIGHT - 1.))
+            .h(px(picker_height - HEADER_HEIGHT - 1.))
             .rounded_bl(px(8.))
-            .bg(color("--background-base-lower"))
+            .bg(color("--background-surface-higher"))
             .overflow_y_scroll()
             .track_scroll(&rail_scroll)
             .child(
@@ -2396,11 +2406,7 @@ impl Root {
             .h(px(head))
             .rounded_t(px(8.))
             // The gift header is the surface colour (36, 36, 41 in the capture), the call picker's the base one.
-            .bg(color(if gift {
-                "--background-surface-high"
-            } else {
-                "--background-base-low"
-            }))
+            .bg(color("--background-surface-high"))
             .shadow(vec![
                 BoxShadow {
                     color: hsla(0., 0., 0., 0.2),
@@ -2491,7 +2497,7 @@ impl Root {
                 .size_full()
                 .rounded(px(8.))
                 .overflow_hidden()
-                .bg(color("--background-base-low"))
+                .bg(color("--background-surface-high"))
                 .shadow(vec![
                     BoxShadow {
                         color: hsla(0., 0., 1., 0.08),
@@ -2599,7 +2605,7 @@ impl Root {
             // From the panel, its bottom on the panel button's, unless the window is too short for the whole picker:
             // then its top stays on the window's top edge (the layer's `autoInvert` overlap pins it there, module
             // 623646). From the call bar, over that bar's button.
-            let (left, top) = self.call_picker_origin(window.viewport_size());
+            let (left, top) = self.call_picker_origin(window.viewport_size(), picker_height);
             div()
                 .id("soundboard-popout")
                 .popout("soundboard-popout", PopKind::Fade, PopSide::Right)
@@ -2607,10 +2613,10 @@ impl Root {
                 .left(px(left))
                 .top(px(top))
                 .w(px(PICKER_WIDTH))
-                .h(px(PICKER_HEIGHT))
-                .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                .h(px(picker_height))
+                .on_mouse_down_out(cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     // The volume menu hangs outside the picker's box but is part of it.
-                    let (left, top) = this.call_picker_origin(window.viewport_size());
+                    let (left, top) = this.call_picker_origin(window.viewport_size(), picker_height);
                     let on_menu = this.soundboard.picker.as_ref().is_some_and(|picker| {
                         let (x, y) = (f32::from(event.position.x), f32::from(event.position.y));
                         let top = top + MENU_TOP;
@@ -2629,11 +2635,11 @@ impl Root {
                 .child(picker_box)
                 .when(menu, |this| this.child(self.soundboard_menu(None, cx)))
         };
-        // Under the tooltips (priority 2) for Nitro; above Shop modal layer (priority 3) during Shop gift checkout.
+        // Above fullscreen call / voice menus (priority 2); above Shop modal layer (priority 3) during gift checkout.
         let priority = if self.shop.fiat_checkout.is_some() {
             4
         } else {
-            1
+            3
         };
         Some(deferred(wrapper).with_priority(priority).into_any_element())
     }
@@ -2698,7 +2704,7 @@ impl Root {
                 .h(px(GIFT_TIP_HEIGHT))
                 .px(px(8.))
                 .rounded(px(8.))
-                .bg(color("--background-base-lower"))
+                .bg(color("--background-surface-higher"))
                 .flex()
                 .items_center()
                 .child(
@@ -2851,7 +2857,7 @@ impl Root {
                             .relative()
                             .size_full()
                             .rounded(px(6.))
-                            .bg(color("--background-base-low"))
+                            .bg(color("--background-surface-high"))
                             .child(
                                 div()
                                     .absolute()
@@ -3106,7 +3112,7 @@ impl Root {
         div()
             .flex()
             .flex_col()
-            .bg(color("--background-base-low"))
+            .bg(color("--background-surface-high"))
             .child(header)
             .children(rows)
             .into_any_element()
@@ -3125,7 +3131,7 @@ impl Root {
             .w(px(BUTTON_WIDTH))
             .h(px(BUTTON_HEIGHT))
             .rounded(px(8.))
-            .bg(color("--background-base-lower"))
+            .bg(color("--background-surface-higher"))
             .border_1()
             .border_dashed()
             .border_color(color("--border-subtle"))
@@ -3464,6 +3470,7 @@ impl Root {
             .w(px(BUTTON_WIDTH))
             .h(px(BUTTON_HEIGHT))
             .rounded(px(8.))
+            .overflow_hidden()
             .bg(color("--background-mod-subtle"))
             .border_1()
             .border_color(if playing {
@@ -3513,20 +3520,19 @@ impl Root {
                     .items_center()
                     .justify_center()
                     .gap(px(8.))
+                    .when_some(picture, |this, picture| {
+                        this.child(div().size(px(20.)).flex_none().child(img(picture).size(px(20.))))
+                    })
                     .child(
                         div()
-                            .size(px(20.))
-                            .flex_none()
-                            .children(picture.map(|picture| img(picture).size(px(20.)))),
-                    )
-                    .child(
-                        div()
+                            .min_w(px(0.))
                             .text_size(px(12.))
                             .line_height(px(16.))
                             .font_weight(FontWeight(500.))
                             .text_color(color("--text-strong"))
                             .whitespace_nowrap()
                             .overflow_hidden()
+                            .text_ellipsis()
                             .child(sound.name.clone()),
                     ),
             )
@@ -3536,6 +3542,7 @@ impl Root {
                     div()
                         .absolute()
                         .inset_0()
+                        .bg(color("--background-surface-higher").opacity(0.82))
                         .flex()
                         .items_center()
                         .justify_center()
@@ -3544,7 +3551,7 @@ impl Root {
             });
         let wrapper = div()
             .rounded(px(8.))
-            .bg(color("--background-base-lower"))
+            .bg(color("--background-surface-higher"))
             .child(body);
         let tip = if state == Access::Unavailable {
             dc_intl::tr("Requires higher Server Boost Level").to_owned()
