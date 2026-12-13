@@ -81,6 +81,7 @@ jobs:
           }
 
       - name: Build signed installer and portable zip
+        id: package
         shell: pwsh
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
@@ -91,7 +92,11 @@ jobs:
           $tag = "${{ inputs.tag || github.ref_name }}"
           $isNightly = ($tag -eq "nightly" -or $tag -like "*nightly*")
           if ($isNightly) {
-            cargo xtask package --channel nightly
+            cargo xtask package --channel nightly | Tee-Object -Variable pkgOut
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $verLine = ($pkgOut | Select-String -Pattern 'version:\s*(\S+)' | Select-Object -First 1)
+            $nightlyVer = if ($verLine) { $verLine.Matches[0].Groups[1].Value } else { "0.6.0-nightly.$(Get-Date -Format 'yyyyMMddHHmm')" }
+            "release_name=$nightlyVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           } else {
             $releaseVersion = $tag.TrimStart('v')
             if ($releaseVersion -match '^\d+\.\d+\.\d+(\.\d+)?(-[0-9A-Za-z.]+)?$') {
@@ -99,6 +104,8 @@ jobs:
             } else {
               cargo xtask package
             }
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            "release_name=Gravecord $tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           }
           $distRoot = Join-Path (Split-Path $PWD -Parent) "gravecord-dist"
           $dist = if ($isNightly) { Join-Path $distRoot "nightly" } else { $distRoot }
@@ -110,7 +117,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
-          name: Gravecord ${{ inputs.tag || github.ref_name }}
+          name: ${{ steps.package.outputs.release_name }}
           prerelease: ${{ contains(inputs.tag || github.ref_name, 'nightly') }}
           make_latest: ${{ contains(inputs.tag || github.ref_name, 'nightly') && 'false' || 'true' }}
           body: |
