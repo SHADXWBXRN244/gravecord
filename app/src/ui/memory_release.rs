@@ -169,7 +169,7 @@ const BACKGROUND_DISK_ENCODED_BUDGET: usize = 2 * 1024 * 1024;
 
 /// Grace delay before a hidden window trims GPUI buffers and detaches its hidden swap chain.
 /// Quick minimize/restore cycles cancel this cleanly; sustained hides still release GPU memory.
-pub(super) const HIDDEN_DETACH_AFTER: Duration = Duration::from_secs(10);
+pub(super) const HIDDEN_DETACH_AFTER: Duration = Duration::from_secs(45);
 
 /// A window still hidden this long after it was hidden is released again (`HiddenAgain`), its stores with it.
 const HIDDEN_PURGE_AFTER: Duration = Duration::from_secs(300);
@@ -187,7 +187,7 @@ const OCCLUSION_Z_WALK_LIMIT: usize = 64;
 pub(super) fn releases_prepared_lottie(reason: Reason) -> bool {
     matches!(
         reason,
-        Hidden | HiddenAgain | SuspendShown | SuspendHidden | Critical
+        HiddenAgain | SuspendShown | SuspendHidden | Critical
     )
 }
 
@@ -973,20 +973,20 @@ impl Root {
             self.clear_go_live_thumbnails(cx);
             self.release_idle_paused_videos(true, cx);
             dc_media::trim_scratch();
-            crate::themes::release_backdrop_cache();
             crate::themes::release_store_thumbs();
             super::name_styles::sweep_idle(cx);
-            {
-                let mut gen_imgs = self.generated_images.borrow_mut();
-                if !gen_imgs.is_empty() {
-                    gen_imgs.clear();
-                    gen_imgs.shrink_to_fit();
-                }
-            }
             if self.row_heights.capacity() > 512 && self.row_heights.len() * 4 < self.row_heights.capacity() {
                 self.row_heights.shrink_to_fit();
             }
             if matches!(reason, HiddenAgain | Critical) {
+                crate::themes::release_backdrop_cache();
+                {
+                    let mut gen_imgs = self.generated_images.borrow_mut();
+                    if !gen_imgs.is_empty() {
+                        gen_imgs.clear();
+                        gen_imgs.shrink_to_fit();
+                    }
+                }
                 crate::sounds::clear_external_cache();
                 super::soundmoji::clear_decoded_cache();
             }
@@ -1234,13 +1234,13 @@ mod tests {
         assert!(trims_gpui_immediately(Critical));
 
         assert!(!releases_prepared_lottie(Unfocused));
-        assert!(releases_prepared_lottie(Hidden));
+        assert!(!releases_prepared_lottie(Hidden));
         assert!(releases_prepared_lottie(HiddenAgain));
         assert!(releases_prepared_lottie(SuspendShown));
         assert!(releases_prepared_lottie(SuspendHidden));
         assert!(releases_prepared_lottie(Critical));
 
-        assert_eq!(HIDDEN_DETACH_AFTER, Duration::from_secs(10));
+        assert_eq!(HIDDEN_DETACH_AFTER, Duration::from_secs(45));
         assert!(should_run_hidden_detach(5, 5, false));
         // Restored before the grace timer fired: cancelled.
         assert!(!should_run_hidden_detach(5, 6, true));

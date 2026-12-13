@@ -89,7 +89,8 @@ jobs:
         run: |
           git checkout -B main
           $tag = "${{ inputs.tag || github.ref_name }}"
-          if ($tag -eq "nightly" -or $tag -like "*nightly*") {
+          $isNightly = ($tag -eq "nightly" -or $tag -like "*nightly*")
+          if ($isNightly) {
             cargo xtask package --channel nightly
           } else {
             $releaseVersion = $tag.TrimStart('v')
@@ -99,7 +100,8 @@ jobs:
               cargo xtask package
             }
           }
-          $dist = Join-Path (Split-Path $PWD -Parent) "gravecord-dist"
+          $distRoot = Join-Path (Split-Path $PWD -Parent) "gravecord-dist"
+          $dist = if ($isNightly) { Join-Path $distRoot "nightly" } else { $distRoot }
           $zipOut = Join-Path $PWD "gravecord-portable.zip"
           Compress-Archive -Path (Join-Path $dist "gravecord.exe"), (Join-Path $dist "app") -DestinationPath $zipOut -CompressionLevel Optimal
           Copy-Item (Join-Path $dist "gravecord-setup.exe") (Join-Path $PWD "gravecord-setup.exe") -Force
