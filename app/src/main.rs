@@ -767,6 +767,8 @@ fn run() -> Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .worker_threads(2)
+        .max_blocking_threads(16)
+        .thread_keep_alive(std::time::Duration::from_secs(15))
         // A panic.log entry names the thread: this one is the network's (gateway, REST, CDN). tokio panics on any I/O
         // driver poll error but an interrupt (`runtime/io/driver.rs`); the one seen, OS error 1450 (no system
         // resources) under a machine-wide shortage, is outside this process: handles, threads and sockets stay flat

@@ -300,12 +300,19 @@ impl Root {
                 let max = self.own_started().map(|started| started.quality.1);
                 let wins = if let Some(video) = stream.outbound.video.as_ref() {
                     let history = self.av_errors.history.entry((owner, true)).or_default();
+                    let effective_fps = if video.source_idle {
+                        max.map_or(video.fps_encoded as f32, |m| {
+                            (m as f32).max(video.fps_encoded as f32)
+                        })
+                    } else {
+                        video.fps_encoded as f32
+                    };
                     push(
                         history,
                         Sample {
                             packets: video.packets_sent,
                             lost: video.packets_lost,
-                            fps: video.fps_encoded as f32,
+                            fps: effective_fps,
                         },
                     );
                     windows(history)
@@ -688,6 +695,21 @@ mod tests {
             stream_warning(&fps_and_net),
             Some(AvError::StreamSendLowFps)
         );
+
+        let idle_static = Accumulated {
+            frame_rate: 60.,
+            loss_rate: 0.01,
+            points: 15,
+        };
+        let static_screen = send_errors(
+            Some((idle_static, idle_static)),
+            Some(60),
+            true,
+            false,
+            false,
+            false,
+        );
+        assert!(static_screen.is_empty());
 
         let net_only = send_errors(Some((ok, ok)), Some(60), true, false, false, true);
         assert_eq!(

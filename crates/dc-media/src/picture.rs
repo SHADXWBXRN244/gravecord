@@ -68,10 +68,87 @@ impl<const N: usize> PartialEq<[u8; N]> for PictureData<'_> {
 }
 
 #[derive(Clone)]
+struct PooledBufferInner {
+    data: Vec<u8>,
+    pool: std::sync::Weak<std::sync::Mutex<Vec<Vec<u8>>>>,
+    max_pooled: usize,
+}
+
+impl Drop for PooledBufferInner {
+    fn drop(&mut self) {
+        let mut buf = std::mem::take(&mut self.data);
+        if buf.capacity() <= 16 * 1024 * 1024
+            && let Some(pool) = self.pool.upgrade()
+            && let Ok(mut list) = pool.lock()
+            && list.len() < self.max_pooled
+        {
+            buf.clear();
+            list.push(buf);
+        }
+    }
+}
+
+/// Reusable large frame buffer returned to a bounded pool on drop to avoid per-frame VirtualAlloc/VirtualFree churn.
+#[derive(Clone)]
+pub struct PooledBuffer(std::sync::Arc<PooledBufferInner>);
+
+impl std::ops::Deref for PooledBuffer {
+    type Target = [u8];
+
+    fn deref(&self) -> &Self::Target {
+        &self.0.data
+    }
+}
+
+/// Bounded pool of reusable `Vec<u8>` frame buffers.
+#[derive(Clone)]
+pub struct BufferPool {
+    buffers: std::sync::Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
+    max_pooled: usize,
+}
+
+impl BufferPool {
+    pub fn new(max_pooled: usize) -> Self {
+        Self {
+            buffers: std::sync::Arc::new(std::sync::Mutex::new(Vec::with_capacity(max_pooled))),
+            max_pooled,
+        }
+    }
+
+    pub fn from_slice(&self, src: &[u8]) -> PooledBuffer {
+        let mut buf = self
+            .buffers
+            .lock()
+            .ok()
+            .and_then(|mut list| list.pop())
+            .unwrap_or_else(|| Vec::with_capacity(src.len()));
+        buf.clear();
+        buf.extend_from_slice(src);
+        PooledBuffer(std::sync::Arc::new(PooledBufferInner {
+            data: buf,
+            pool: std::sync::Arc::downgrade(&self.buffers),
+            max_pooled: self.max_pooled,
+        }))
+    }
+}
+
+#[derive(Clone)]
 enum PictureStorage {
     Cpu(Vec<u8>),
+    PooledCpu(PooledBuffer),
     #[cfg(windows)]
     GpuNv12(crate::decode::SharedNv12Handle),
+}
+
+impl PictureStorage {
+    fn as_cpu_slice(&self) -> Option<&[u8]> {
+        match self {
+            Self::Cpu(data) => Some(data),
+            Self::PooledCpu(buf) => Some(buf),
+            #[cfg(windows)]
+            Self::GpuNv12(_) => None,
+        }
+    }
 }
 
 /// One picture in either tightly packed CPU storage or (on Windows) a zero-copy shared D3D11 NV12 texture slot.
@@ -89,10 +166,15 @@ impl std::fmt::Debug for Picture {
         s.field("width", &self.width)
             .field("height", &self.height)
             .field("layout", &self.layout);
-        match &self.storage {
-            PictureStorage::Cpu(data) => s.field("cpu_bytes", &data.len()),
-            #[cfg(windows)]
-            PictureStorage::GpuNv12(handle) => s.field("gpu_nv12", handle),
+        match self.storage.as_cpu_slice() {
+            Some(data) => s.field("cpu_bytes", &data.len()),
+            None => {
+                #[cfg(windows)]
+                if let PictureStorage::GpuNv12(handle) = &self.storage {
+                    return s.field("gpu_nv12", handle).finish();
+                }
+                &mut s
+            }
         };
         s.finish()
     }
@@ -103,13 +185,17 @@ impl PartialEq for Picture {
         if self.width != other.width || self.height != other.height || self.layout != other.layout {
             return false;
         }
-        match (&self.storage, &other.storage) {
-            (PictureStorage::Cpu(a), PictureStorage::Cpu(b)) => a == b,
-            #[cfg(windows)]
-            (PictureStorage::GpuNv12(a), PictureStorage::GpuNv12(b)) if a.same_frame(b) => true,
-            #[cfg(windows)]
-            _ => match (self.materialize(), other.materialize()) {
-                (Some(a), Some(b)) => *a == *b,
+        match (self.storage.as_cpu_slice(), other.storage.as_cpu_slice()) {
+            (Some(a), Some(b)) => a == b,
+            _ => match (&self.storage, &other.storage) {
+                #[cfg(windows)]
+                (PictureStorage::GpuNv12(a), PictureStorage::GpuNv12(b)) if a.same_frame(b) => true,
+                #[cfg(windows)]
+                _ => match (self.materialize(), other.materialize()) {
+                    (Some(a), Some(b)) => *a == *b,
+                    _ => false,
+                },
+                #[cfg(not(windows))]
                 _ => false,
             },
         }
@@ -165,6 +251,16 @@ impl Picture {
         }
     }
 
+    /// Builds a CPU-backed picture backed by a pooled buffer that returns its backing `Vec<u8>` on drop.
+    pub fn from_pooled(width: u32, height: u32, layout: Layout, data: PooledBuffer) -> Self {
+        Self {
+            width,
+            height,
+            layout,
+            storage: PictureStorage::PooledCpu(data),
+        }
+    }
+
     /// An RGBA picture, or `None` when `data` is not exactly `width * height * 4` bytes.
     pub fn rgba(width: u32, height: u32, data: Vec<u8>) -> Option<Self> {
         let picture = Self::from_bytes(width, height, Layout::Rgba, data);
@@ -196,38 +292,33 @@ impl Picture {
 
     /// Whether this picture is backed by a GPU texture handle rather than CPU RAM.
     pub fn is_gpu(&self) -> bool {
-        match &self.storage {
-            PictureStorage::Cpu(_) => false,
-            #[cfg(windows)]
-            PictureStorage::GpuNv12(_) => true,
-        }
+        self.storage.as_cpu_slice().is_none()
     }
 
     /// The underlying shared D3D11 NV12 handle when this picture is GPU-backed. Never triggers CPU readback.
     #[cfg(windows)]
     pub fn shared_nv12(&self) -> Option<&crate::decode::SharedNv12Handle> {
         match &self.storage {
-            PictureStorage::Cpu(_) => None,
             PictureStorage::GpuNv12(handle) => Some(handle),
+            _ => None,
         }
     }
 
     /// Borrows tightly packed CPU plane bytes directly when already in CPU memory (`None` for GPU-backed pictures;
     /// never triggers a GPU readback).
     pub fn cpu_bytes(&self) -> Option<&[u8]> {
-        match &self.storage {
-            PictureStorage::Cpu(data) => Some(data),
-            #[cfg(windows)]
-            PictureStorage::GpuNv12(_) => None,
-        }
+        self.storage.as_cpu_slice()
     }
 
     /// Returns tightly packed plane bytes, lazily reading back and caching GPU-backed NV12 pictures on first call.
     pub fn materialize(&self) -> Option<PictureData<'_>> {
+        if let Some(data) = self.storage.as_cpu_slice() {
+            return Some(PictureData::Borrowed(data));
+        }
         match &self.storage {
-            PictureStorage::Cpu(data) => Some(PictureData::Borrowed(data)),
             #[cfg(windows)]
             PictureStorage::GpuNv12(handle) => handle.to_cpu_nv12().map(PictureData::Shared),
+            _ => None,
         }
     }
 
@@ -248,6 +339,7 @@ impl Picture {
         };
         match &self.storage {
             PictureStorage::Cpu(data) => data.len() == expected,
+            PictureStorage::PooledCpu(data) => data.len() == expected,
             #[cfg(windows)]
             PictureStorage::GpuNv12(handle) => {
                 self.layout == Layout::Nv12

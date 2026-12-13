@@ -91,6 +91,8 @@ macro_rules! lost {
 
 /// Decoded frames of every tile on screen together (posters, the frame shown and the frames decoded ahead).
 const TOTAL_DECODED: usize = 64 * 1024 * 1024;
+/// Upper bound on concurrent `"gif-stream"` OS decoder threads spawned for visible tiles.
+const MAX_ACTIVE_STREAMS: usize = 8;
 /// Maximum frames in a looping tile eligible for in-memory playback caching after round 1.
 const MAX_CACHED_LOOP_FRAMES: usize = 240;
 /// Maximum decoded RGBA bytes kept for one cached looping tile (avatars, decorations, icons, and profile banners so
@@ -944,6 +946,11 @@ impl Cache {
             }
         }
         let mut shortest: Option<Duration> = None;
+        let mut active_streams = self
+            .entries
+            .values()
+            .filter(|entry| entry.stream.is_some())
+            .count();
         for key in keys {
             let visible = self.visible.get(&key) == Some(&true);
             let tile = self.entries.get_mut(&key).expect("listed");
@@ -1037,6 +1044,9 @@ impl Cache {
                 continue;
             }
             if tile.stream.is_none() && !tile.ended {
+                if active_streams >= MAX_ACTIVE_STREAMS {
+                    continue;
+                }
                 // A long-hidden loop kept one presented frame, already in used.
                 let more =
                     tile.stream_bytes() - usize::from(tile.frame.is_some()) * tile.frame_bytes();
@@ -1064,6 +1074,7 @@ impl Cache {
                     post: tile.post.clone(),
                     sender,
                 });
+                active_streams += 1;
                 tile.stream = Some(Stream {
                     frames,
                     due: None,

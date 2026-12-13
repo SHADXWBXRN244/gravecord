@@ -3727,6 +3727,12 @@ impl Capture {
         self.local_staging_active.store(false, Ordering::Release);
     }
 
+    /// Releases the periodic thumbnail VPE processor and its staging textures between 5-minute preview bursts.
+    pub(crate) fn clear_preview_vpe(&self) {
+        let mut guard = self.reader.lock().unwrap_or_else(|e| e.into_inner());
+        guard.0.0.preview_vpe = None;
+    }
+
     /// Non-blocking double-buffered GPU->CPU NV12 readback for the local self-preview tile.
     ///
     /// Schedules `CopyResource` into a persistent 2-slot staging ring (before `ProcessInput` on the worker thread) and

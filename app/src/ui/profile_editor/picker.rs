@@ -207,6 +207,15 @@ impl Root {
             {
                 art.extend(self.picker_image(&url));
             }
+            if art.is_empty()
+                && kind == Kind::Frame
+                && let Some(frame) = self.frame_of_sku(&sku.to_string())
+            {
+                for layer in &frame.layers {
+                    let url = super::super::profile_frames::layer_url(&frame.sku, &layer.id);
+                    art.extend(self.picker_image(&url));
+                }
+            }
         }
         let wide = kind == Kind::Nameplate;
         // A frame tile holds module 665411's preview (`role: img`, "Profile Frame Preview: {label}"); a nameplate
@@ -1212,10 +1221,24 @@ impl Root {
         let found = entries(&products, kind, false, None)
             .into_iter()
             .find(|entry| entry.sku == key);
-        let mut out = Vec::new();
-        for url in found.map(|entry| entry.art).unwrap_or_default() {
-            if let Some(image) = self.shop_img(&url) {
-                out.push(
+        let mut urls: Vec<String> = found.map(|entry| entry.art).unwrap_or_default();
+        if urls.is_empty()
+            && kind == Kind::Effect
+            && let Some(url) = self.effect_store_art_url(key, true)
+        {
+            urls.push(url);
+        }
+        if urls.is_empty()
+            && kind == Kind::Frame
+            && let Some(frame) = self.frame_of_sku(&key.to_string())
+        {
+            for layer in &frame.layers {
+                urls.push(super::super::profile_frames::layer_url(&frame.sku, &layer.id));
+            }
+        }
+        urls.into_iter()
+            .filter_map(|url| {
+                self.shop_img(&url).map(|image| {
                     img(image)
                         .absolute()
                         .top_0()
@@ -1223,27 +1246,10 @@ impl Root {
                         .w(px(width))
                         .h(px(height))
                         .object_fit(ObjectFit::Cover)
-                        .into_any_element(),
-                );
-            }
-        }
-        if out.is_empty()
-            && kind == Kind::Effect
-            && let Some(url) = self.effect_store_art_url(key, true)
-            && let Some(image) = self.shop_img(&url)
-        {
-            out.push(
-                img(image)
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .w(px(width))
-                    .h(px(height))
-                    .object_fit(ObjectFit::Cover)
-                    .into_any_element(),
-            );
-        }
-        out
+                        .into_any_element()
+                })
+            })
+            .collect()
     }
 
     fn effect_store_art_url(&self, sku: u64, allow_layers: bool) -> Option<String> {

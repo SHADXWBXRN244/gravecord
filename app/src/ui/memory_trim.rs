@@ -494,6 +494,7 @@ impl Root {
         super::image_cache::used_bytes()
             + self.images.encoded_bytes()
             + self.gif_tiles.borrow().decoded_used()
+            + self.inline_videos.borrow().perf_size().bytes
             + self.member_avatars.borrow().tracked_bytes()
             + self.nameplates.borrow().perf_size().bytes
             + {
@@ -515,10 +516,27 @@ impl Root {
         if !super::memory_release::effective_shown() {
             self.suspend_hidden_nameplates(now, cx);
             self.suspend_hidden_gif_loops(now, cx);
+            self.inline_videos.borrow_mut().suspend_if_idle(now);
         }
-        // A shown call or stream picture is not idle: trimming the frame buffers under it costs its next frames.
+        // A shown call or stream picture is not idle, so skip tight trims on every tick; during multi-hour streams
+        // still run a coarse buffer trim every 90s so text/layout/atlas caches do not grow unbounded.
         if !self.video_showing(now) {
             trim_gpui_buffers_if_idle(now, self.idle_route(), cx);
+        } else {
+            thread_local! {
+                static LAST_VIDEO_TRIM: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+            }
+            let due = LAST_VIDEO_TRIM.with(|cell| {
+                if cell.get().is_none_or(|at| now.saturating_duration_since(at) >= Duration::from_secs(90)) {
+                    cell.set(Some(now));
+                    true
+                } else {
+                    false
+                }
+            });
+            if due {
+                trim_gpui_buffers_if_idle(now, self.idle_route(), cx);
+            }
         }
         self.update_power_mode(cx);
     }

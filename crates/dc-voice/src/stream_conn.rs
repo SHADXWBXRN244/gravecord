@@ -352,6 +352,20 @@ impl Capture {
             Self::Sim(_) => None,
         }
     }
+    fn source_metrics(&self) -> Option<(u64, bool)> {
+        match self {
+            Self::Screen(worker) => Some((worker.fresh_frames(), worker.is_throttled())),
+            _ => None,
+        }
+    }
+
+    fn target_fps(&self) -> u32 {
+        match self {
+            Self::Screen(worker) => worker.target_fps(),
+            _ => 0,
+        }
+    }
+
     fn encoder_name(&self) -> &'static str {
         match self {
             Self::Screen(worker) => {
@@ -1013,6 +1027,8 @@ pub(crate) async fn run(
     let mut last_fps_at = Instant::now();
     let mut prev_encoded_frames = 0u64;
     let mut encoded_fps = 0u32;
+    let mut prev_fresh_frames = 0u64;
+    let mut source_idle = false;
     let mut prev_decoded_frames = 0u64;
     let mut decoded_fps = 0u32;
     let mut outbound_audio_packets = 0u64;
@@ -1599,7 +1615,9 @@ pub(crate) async fn run(
                         debug!(bitrate, "stream bit rate steered");
                     }
                     if let (Some(sender), Some(capture)) = (sender.as_ref(), &capture) {
-                        let interval = sender.cwnd_drop_interval();
+                        let interval = sender
+                            .cwnd_drop_interval()
+                            .map(|n| if capture.target_fps() >= 60 { n.max(3) } else { n });
                         if interval != cwnd_drop {
                             debug!(?interval, "stream congestion window drop interval changed");
                             cwnd_drop = interval;
@@ -1980,6 +1998,17 @@ pub(crate) async fn run(
                         let enc_total = video_snap.as_ref().map_or(0, |v| v.frames_encoded);
                         encoded_fps = ((enc_total.saturating_sub(prev_encoded_frames)) as f32 / secs).round() as u32;
                         prev_encoded_frames = enc_total;
+                        source_idle = capture
+                            .as_ref()
+                            .and_then(Capture::source_metrics)
+                            .is_some_and(|(fresh_total, throttled)| {
+                                let fresh_fps = ((fresh_total.saturating_sub(prev_fresh_frames))
+                                    as f32
+                                    / secs)
+                                    .round() as u32;
+                                prev_fresh_frames = fresh_total;
+                                !throttled && fresh_fps <= encoded_fps.saturating_add(2)
+                            });
                         let dec_total = dec.as_ref().map_or(0, |d| d.frames_decoded);
                         decoded_fps = ((dec_total.saturating_sub(prev_decoded_frames)) as f32 / secs).round() as u32;
                         prev_decoded_frames = dec_total;
@@ -2127,6 +2156,7 @@ pub(crate) async fn run(
                                 encrypt_success_count: vs.frames_encoded,
                                 encrypt_failure_count: 0,
                                 secure_frames_protocol_version: sf_version,
+                                source_idle,
                             }),
                         }
                     } else {

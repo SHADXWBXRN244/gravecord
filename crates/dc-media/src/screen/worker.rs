@@ -62,6 +62,8 @@ struct State {
     codec_failure: AtomicU8,
     fell_back: AtomicBool,
     captured: AtomicU64,
+    fresh_frames: AtomicU64,
+    target_fps: u32,
     hdr_frames: AtomicU64,
     hdr_capable: AtomicBool,
     encoded: AtomicU64,
@@ -128,6 +130,8 @@ impl Worker {
             codec_failure: AtomicU8::new(0),
             fell_back: AtomicBool::new(false),
             captured: AtomicU64::new(0),
+            fresh_frames: AtomicU64::new(0),
+            target_fps: settings.fps,
             hdr_frames: AtomicU64::new(0),
             hdr_capable: AtomicBool::new(false),
             encoded: AtomicU64::new(0),
@@ -327,6 +331,21 @@ impl Worker {
     /// Access units handed to the `video` callback.
     pub fn encoded(&self) -> u64 {
         self.state.encoded.load(Ordering::Acquire)
+    }
+
+    /// Fresh frames received from the capture backend (excluding idle repeats).
+    pub fn fresh_frames(&self) -> u64 {
+        self.state.fresh_frames.load(Ordering::Acquire)
+    }
+
+    /// Whether the worker is currently skipping or holding frames due to pacer/congestion throttling.
+    pub fn is_throttled(&self) -> bool {
+        self.state.held.load(Ordering::Acquire) || self.state.drop_every.load(Ordering::Acquire) != 0
+    }
+
+    /// Target framerate configured for this share.
+    pub fn target_fps(&self) -> u32 {
+        self.state.target_fps
     }
 
     /// The share ended, by error, because the source closed, or because it was stopped.
@@ -871,6 +890,8 @@ fn run(
     let mut last_fresh = Instant::now();
     let mut stale_taken = 0u32;
     let mut window = WindowDrop::default();
+    let local_pool = crate::picture::BufferPool::new(3);
+    let mut preview_vpe_used = false;
 
     while !state.stop.load(Ordering::Acquire) {
         capture.pump_events();
@@ -897,10 +918,12 @@ fn run(
         }
         // A new picture is stamped with its capture time; a repeat of the last one with now.
         let captured_at = fresh.as_ref().map_or_else(Instant::now, |frame| frame.at);
+        let mut is_idle_repeat = false;
         let frame = match fresh {
             Some(frame) => {
                 keyframe_wait = None;
                 last_fresh = Instant::now();
+                state.fresh_frames.fetch_add(1, Ordering::Relaxed);
                 state.last_fresh_ms.store(
                     state.origin.elapsed().as_millis() as u64,
                     Ordering::Release,
@@ -986,6 +1009,7 @@ fn run(
                 }
                 match last_frame.as_mut() {
                     Some(frame) => {
+                        is_idle_repeat = true;
                         keyframe_wait = None;
                         Some(frame)
                     }
@@ -1004,6 +1028,11 @@ fn run(
         let preview_due = active && last_preview.elapsed() >= PREVIEW_INTERVAL;
         if preview_due {
             last_preview = Instant::now();
+            preview_vpe_used = true;
+        } else if !active && preview_vpe_used {
+            #[cfg(windows)]
+            capture.clear_preview_vpe();
+            preview_vpe_used = false;
         }
 
         let wanted_codec = u8_to_codec(state.requested_codec.load(Ordering::Acquire));
@@ -1233,9 +1262,11 @@ fn run(
             // Schedule non-blocking double-buffered NV12 readback BEFORE submitting to async NVENC so we never race
             // against the encoder or allocate/stall when own preview is unfocused, occluded, or hidden.
             if local.is_some() {
-                local_nv12_ready = capture
-                    .read_nv12_frame_async(gpu, &mut yuv)
-                    .unwrap_or(false);
+                if !is_idle_repeat {
+                    local_nv12_ready = capture
+                        .read_nv12_frame_async(gpu, &mut yuv)
+                        .unwrap_or(false);
+                }
             } else {
                 capture.clear_local_staging();
                 if !yuv.is_empty() {
@@ -1501,18 +1532,23 @@ fn run(
                 crate::picture::is_hd_bt709(settings.height),
                 Ordering::Release,
             );
-            if local_nv12_ready
+            if !is_idle_repeat
+                && local_nv12_ready
                 && let Some(sink) = local
             {
-                publish_local(&sink, settings.width, settings.height, local_chroma, &yuv);
+                publish_local(&sink, &local_pool, settings.width, settings.height, local_chroma, &yuv);
             }
-        } else if let Some(sink) = local {
+        } else if !is_idle_repeat
+            && let Some(sink) = local
+        {
             state.local_bt709.store(false, Ordering::Release);
-            publish_local(&sink, settings.width, settings.height, local_chroma, &yuv);
+            publish_local(&sink, &local_pool, settings.width, settings.height, local_chroma, &yuv);
         }
         #[cfg(not(windows))]
-        if let Some(sink) = local {
-            publish_local(&sink, settings.width, settings.height, local_chroma, &yuv);
+        if !is_idle_repeat
+            && let Some(sink) = local
+        {
+            publish_local(&sink, &local_pool, settings.width, settings.height, local_chroma, &yuv);
         }
         if preview_due {
             let mut produced_preview = false;
@@ -1785,15 +1821,22 @@ pub(super) fn thumbnail(
     )
 }
 
-fn publish_local(sink: &LocalSink, width: u32, height: u32, chroma: Chroma, planes: &[u8]) {
-    sink(Picture::from_bytes(
+fn publish_local(
+    sink: &LocalSink,
+    pool: &crate::picture::BufferPool,
+    width: u32,
+    height: u32,
+    chroma: Chroma,
+    planes: &[u8],
+) {
+    sink(Picture::from_pooled(
         width,
         height,
         match chroma {
             Chroma::Interleaved => Layout::Nv12,
             Chroma::Planar => Layout::I420,
         },
-        planes.to_vec(),
+        pool.from_slice(planes),
     ));
 }
 
@@ -2030,11 +2073,12 @@ mod tests {
                 assert!(data[1..].iter().all(|&value| value == 128));
                 seen.lock().unwrap().push(data[0]);
             });
+            let pool = crate::picture::BufferPool::new(2);
             let cadence = Cadence::new(60);
             for frame in 0..60 {
                 assert!(cadence.admit(1 + u64::from(frame) * 16_667));
                 planes[0] = frame;
-                publish_local(&sink, width, height, chroma, &planes);
+                publish_local(&sink, &pool, width, height, chroma, &planes);
             }
             assert_eq!(*received.lock().unwrap(), (0..60).collect::<Vec<u8>>());
         }

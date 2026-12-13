@@ -822,7 +822,10 @@ impl Root {
                     .flatten(),
             )
         {
-            let sku = entry["sku_id"].as_str().and_then(|sku| sku.parse().ok());
+            let sku = entry["sku_id"]
+                .as_str()
+                .and_then(|sku| sku.parse().ok())
+                .or_else(|| entry["sku_id"].as_u64());
             match entry["type"].as_i64() {
                 Some(1) => open.saved.equipped.profile_effect = sku,
                 Some(3) => open.saved.equipped.profile_frame = sku,
@@ -836,6 +839,14 @@ impl Root {
                 super::profile_effects::wall_now_ms(),
             )
             .map(|effect| effect.sku_id);
+        }
+        if open.saved.equipped.profile_frame.is_none() {
+            open.saved.equipped.profile_frame = super::profile_frames::equipped_frame(
+                body,
+                guild,
+                super::profile_effects::wall_now_ms() as i64,
+            )
+            .and_then(|sku| sku.parse::<u64>().ok());
         }
         if let Some(widgets) = parsed_widgets {
             if open.pending.widgets.is_none() {
@@ -2044,6 +2055,27 @@ fn apply_saved_to_profile_json(
     }
     if pending.widgets.is_some() {
         root["widgets"] = Value::Array(save::widgets_to_json(&saved.widgets));
+    }
+    if pending.profile_effect.is_some() || pending.profile_frame.is_some() {
+        let mut list = root[section_key]["collectibles"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let mut upsert = |kind: i64, val: Option<Option<u64>>, current: Option<u64>| {
+            if val.is_none() {
+                return;
+            }
+            list.retain(|entry| entry["type"].as_i64() != Some(kind));
+            if let Some(sku) = current {
+                list.push(serde_json::json!({
+                    "type": kind,
+                    "sku_id": sku.to_string(),
+                }));
+            }
+        };
+        upsert(1, pending.profile_effect, saved.equipped.profile_effect);
+        upsert(3, pending.profile_frame, saved.equipped.profile_frame);
+        root[section_key]["collectibles"] = Value::Array(list);
     }
 }
 
