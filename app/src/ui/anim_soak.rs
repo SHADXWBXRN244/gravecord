@@ -1026,8 +1026,8 @@ fn always_animate_multi_hour_soak_across_all_five_surfaces() {
 
                 assert!(!memory_release::releases_sprite_composites(Reason::Hidden));
                 assert!(!memory_release::trims_gpui_immediately(Reason::Hidden));
-                assert!(memory_release::releases_prepared_lottie(Reason::Hidden));
-                assert_eq!(memory_release::HIDDEN_DETACH_AFTER, Duration::from_secs(10));
+                assert!(!memory_release::releases_prepared_lottie(Reason::Hidden));
+                assert_eq!(memory_release::HIDDEN_DETACH_AFTER, Duration::from_secs(45));
                 assert!(!memory_release::should_run_hidden_detach(1, 2, true));
                 assert!(memory_release::redraws(Reason::Hidden));
                 assert!(memory_release::releases_sprite_composites(

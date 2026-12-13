@@ -3136,7 +3136,7 @@ mod tests {
                 .is_empty()
         );
         assert!(cache.entries["loop"].stream.is_some());
-        let late = start + Duration::from_secs(40);
+        let late = start + crate::ui::memory_release::HIDDEN_DETACH_AFTER + Duration::from_secs(5);
         assert!(cache.suspend_hidden_loops(late).is_empty());
         assert!(cache.entries["loop"].stream.is_none());
         assert!(Arc::ptr_eq(
@@ -3197,7 +3197,8 @@ mod tests {
         let tile = &cache.entries["small"];
         assert!(tile.cached_loop.is_some());
         let frame = tile.frame.clone().unwrap();
-        let unused = cache.suspend_hidden_loops(start + Duration::from_secs(20));
+        let unused = cache
+            .suspend_hidden_loops(start + crate::ui::memory_release::HIDDEN_DETACH_AFTER + Duration::from_secs(5));
         assert_eq!(unused.len(), 1);
         assert!(!Arc::ptr_eq(&unused[0], &frame));
         let tile = &cache.entries["small"];

@@ -1663,7 +1663,7 @@ mod tests {
         );
         assert_eq!(cache.composed[&1].frames.len(), 3);
         let before = cache.perf_size();
-        let late = start + Duration::from_secs(35);
+        let late = start + crate::ui::memory_release::HIDDEN_DETACH_AFTER + Duration::from_secs(5);
         let discarded = cache.suspend_if_idle(late);
         assert_eq!(discarded.len(), 2);
         assert!(!discarded.iter().any(|old| Arc::ptr_eq(old, &drawn[4])));
