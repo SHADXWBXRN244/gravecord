@@ -105,6 +105,8 @@ jobs:
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           name: Gravecord ${{ inputs.tag || github.ref_name }}
+          body: |
+            > **Важно:** Автообновления приходят **только на прямую установку** (`gravecord-setup.exe`). На portable-версию (`gravecord-portable.zip`) автообновления не приходят.
           files: |
             gravecord-setup.exe
             gravecord-portable.zip
