@@ -645,6 +645,23 @@ impl Receivers {
         wants
     }
 
+    /// Op 15 wants while remote video decoding is paused (window hidden/minimized past offscreen grace).
+    /// Keeps `any = 100` so Discord's SFU never unsubscribes incoming voice audio SSRCs, and explicitly
+    /// zeroes only known remote video SSRCs (and all their simulcast layers).
+    pub(crate) fn paused_camera_wants(&self) -> super::camera_wants::Wants {
+        let mut overrides = std::collections::BTreeMap::new();
+        for source in &self.sources {
+            overrides.insert(source.ssrc, 0);
+            for layer in &source.layers {
+                overrides.insert(layer.ssrc, 0);
+            }
+        }
+        super::camera_wants::Wants {
+            any: 100,
+            overrides,
+        }
+    }
+
     /// One accepted source per user, excluding audio and RTX.
     pub(crate) fn camera_sources(&self) -> impl Iterator<Item = (u64, u32)> + Clone + '_ {
         self.sources.iter().map(|s| (s.user, s.ssrc))
@@ -1730,6 +1747,27 @@ mod tests {
             .unwrap();
         assert!(receivers.source_of(42).is_none());
         assert!(receivers.camera_wants(&prefs).overrides.is_empty());
+    }
+
+    #[test]
+    fn paused_camera_wants_keeps_any_100_and_zeroes_only_video_ssrcs() {
+        let mut receivers = Receivers::default();
+        let empty = receivers.paused_camera_wants();
+        assert_eq!(empty.any, 100);
+        assert!(empty.overrides.is_empty());
+
+        let announced = camera_announcement(42, &[(130, 134, 50, true), (150, 152, 100, true)]);
+        receivers
+            .announce_camera(&announced, |_| panic!("unexpected reset"))
+            .unwrap();
+        receivers.announce(43, 180, 181).unwrap();
+
+        let paused = receivers.paused_camera_wants();
+        assert_eq!(paused.any, 100);
+        assert_eq!(
+            paused.overrides,
+            std::collections::BTreeMap::from([(130, 0), (150, 0), (180, 0)])
+        );
     }
 
     #[test]

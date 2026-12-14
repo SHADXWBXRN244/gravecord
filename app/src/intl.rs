@@ -305,10 +305,6 @@ fn fetch_all(files: &[&'static str]) -> Result<Vec<Fetched>, String> {
     if files.is_empty() {
         return Ok(Vec::new());
     }
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|error| error.to_string())?;
     let client = std::sync::Arc::new(
         dc_http::Client::new(
             dc_proto::secrets::Token::new(""),
@@ -316,7 +312,7 @@ fn fetch_all(files: &[&'static str]) -> Result<Vec<Fetched>, String> {
         )
         .map_err(|error| error.to_string())?,
     );
-    Ok(runtime.block_on(async {
+    let future = async move {
         let mut tasks = tokio::task::JoinSet::new();
         for file in files {
             let client = client.clone();
@@ -342,7 +338,17 @@ fn fetch_all(files: &[&'static str]) -> Result<Vec<Fetched>, String> {
             }
         }
         out
-    }))
+    };
+    if tokio::runtime::Handle::try_current().is_err()
+        && let Some(handle) = crate::net::runtime_handle()
+    {
+        return Ok(handle.block_on(future));
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| error.to_string())?;
+    Ok(runtime.block_on(future))
 }
 
 /// Keeps the adopted surfaces adopted: a string literal whose text is exactly a literal en-US message must reach the

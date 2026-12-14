@@ -685,21 +685,28 @@ impl Root {
                         self.splash_clip(Arc::new(clip));
                     } else {
                         let updates = self.updates.clone();
-                        std::thread::spawn(move || {
-                            let Ok(rt) = tokio::runtime::Builder::new_current_thread()
-                                .enable_all()
-                                .build()
-                            else {
-                                return;
-                            };
+                        let run = async move {
                             if let Ok(client) = dc_http::Client::new(
                                 dc_proto::secrets::Token::new(""),
                                 dc_proto::identity::Identity::new(),
-                            ) && let Some(clip) = rt.block_on(crate::spinner::load(&client))
+                            ) && let Some(clip) = crate::spinner::load(&client).await
                             {
                                 let _ = updates.send(crate::net::Update::Spinner(Arc::new(clip)));
                             }
-                        });
+                        };
+                        if let Some(handle) = crate::net::runtime_handle() {
+                            handle.spawn(run);
+                        } else {
+                            std::thread::spawn(move || {
+                                let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                                    .enable_all()
+                                    .build()
+                                else {
+                                    return;
+                                };
+                                rt.block_on(run);
+                            });
+                        }
                     }
                 }
                 "splash held".to_owned()

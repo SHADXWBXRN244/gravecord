@@ -894,6 +894,7 @@ pub(crate) async fn run(
     let mut receivers = Receivers::with_codecs(codecs.clone());
     let mut decoders = Decoders::new(hub.clone(), |_| VideoSource::Camera);
     let mut sent_wants = crate::video::camera_wants::Wants::default();
+    let mut sent_video_wants_active = false;
     let mut sources_changed = false;
     let mut wants_video_at = Instant::now();
     let mut camera_limit = CAMERA_MAX_BITRATE;
@@ -1363,17 +1364,35 @@ pub(crate) async fn run(
                     camera_sent_keyframe = false;
                 }
                 let visible = !offscreen.expired(hub.decode_paused(), now);
-                let wants = visible && hub.has_sink() && server_version >= 5 && transport.is_some() && !discovering && !resuming;
+                let can_sink_wants =
+                    hub.has_sink() && server_version >= 5 && transport.is_some() && !discovering && !resuming;
+                let wants = visible && can_sink_wants;
                 // Op 15 is independent of speaker playout. Recalculate only
                 // on a preference/source change or a periodic refresh.
                 let refresh = wants && now >= wants_video_at;
-                if ws.is_some() && !resuming && (refresh || sources_changed || wants != (sent_wants.any > 0)
-                    || (wants && hub.take_camera_change())) {
+                if ws.is_some()
+                    && can_sink_wants
+                    && (refresh
+                        || sources_changed
+                        || wants != sent_video_wants_active
+                        || (wants && hub.take_camera_change()))
+                {
                     sources_changed = false;
-                    let request = if wants { hub.camera_wants(&receivers) } else { Default::default() };
+                    let request = if wants {
+                        hub.camera_wants(&receivers)
+                    } else {
+                        receivers.paused_camera_wants()
+                    };
                     receivers.apply_camera_wants(&request, |user| decoders.remove(user));
+                    sent_video_wants_active = wants;
                     if refresh || sent_wants != request {
-                        text_or_resume(&mut ws, &mut reconnect, transport.is_some(), signal::camera_sink_wants(&request)).await?;
+                        text_or_resume(
+                            &mut ws,
+                            &mut reconnect,
+                            transport.is_some(),
+                            signal::camera_sink_wants(&request),
+                        )
+                        .await?;
                         wants_video_at = now + SINK_WANTS_INTERVAL;
                         sent_wants = request;
                     }
@@ -2275,6 +2294,7 @@ pub(crate) async fn run(
                                     receivers.apply_camera_wants(&sent_wants, |user| decoders.remove(user));
                                     text_or_resume(&mut ws, &mut reconnect, transport.is_some(), signal::camera_sink_wants(&sent_wants)).await?;
                                     wants_video_at = Instant::now() + SINK_WANTS_INTERVAL;
+                                    sent_video_wants_active = true;
                                 }
                             }
                             Some(VoiceOp::SessionUpdate) => {

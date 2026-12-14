@@ -1745,9 +1745,13 @@ fn sample_bytes(sample: &IMFSample, max_bytes: usize) -> Result<SampleRead> {
         if sample.GetTotalLength().map_err(|e| failed("length", e))? as usize > max_bytes {
             return Ok(SampleRead::Oversized);
         }
-        let buffer = sample
-            .ConvertToContiguousBuffer()
-            .map_err(|e| failed("contiguous", e))?;
+        let buffer = if sample.GetBufferCount().unwrap_or(0) == 1 {
+            sample.GetBufferByIndex(0).map_err(|e| failed("buffer", e))?
+        } else {
+            sample
+                .ConvertToContiguousBuffer()
+                .map_err(|e| failed("contiguous", e))?
+        };
         let mut data = std::ptr::null_mut();
         let mut capacity = 0;
         let mut length = 0;

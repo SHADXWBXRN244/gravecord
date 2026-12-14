@@ -233,17 +233,23 @@ fn fetch(hash: &str) -> Option<(Option<std::path::PathBuf>, Vec<u8>)> {
         return Some((Some(path), bytes));
     }
     let cached = cache_path(hash);
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .ok()?;
     let client = dc_http::Client::new(
         dc_proto::secrets::Token::new(""),
         dc_proto::identity::Identity::new(),
     )
     .ok()?;
     let url = format!("{}/assets/{hash}.woff2", dc_proto::pin::WEBAPP_ORIGIN);
-    let compressed = runtime.block_on(client.fetch_public(&url)).ok()?;
+    let compressed = if tokio::runtime::Handle::try_current().is_err()
+        && let Some(handle) = crate::net::runtime_handle()
+    {
+        handle.block_on(client.fetch_public(&url)).ok()?
+    } else {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .ok()?;
+        runtime.block_on(client.fetch_public(&url)).ok()?
+    };
     let bytes = wuff::decompress_woff2(&compressed).ok()?;
     let persisted = cached.and_then(|path| {
         let partial = path.with_extension("part");
