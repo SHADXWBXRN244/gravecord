@@ -708,6 +708,7 @@ fn is_non_game_window_host(exe_name: &str) -> bool {
             | "discordptb.exe"
             | "discordcanary.exe"
             | "gravecord.exe"
+            | "shadowcord.exe"
             | "chrome.exe"
             | "msedge.exe"
             | "firefox.exe"
