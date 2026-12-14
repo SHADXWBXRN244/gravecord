@@ -169,7 +169,7 @@ const BACKGROUND_DISK_ENCODED_BUDGET: usize = 2 * 1024 * 1024;
 
 /// Grace delay before a hidden window trims GPUI buffers and detaches its hidden swap chain.
 /// Quick minimize/restore cycles cancel this cleanly; sustained hides still release GPU memory.
-pub(super) const HIDDEN_DETACH_AFTER: Duration = Duration::from_secs(45);
+pub(super) const HIDDEN_DETACH_AFTER: Duration = Duration::from_secs(180);
 
 /// Grace delay before applying power throttling and background cache trimming on minimize or blur,
 /// so brief (< 5 s) minimize/restore or Alt-Tab cycles stay instant and never stall the UI thread.
@@ -178,8 +178,8 @@ pub(crate) const UNFOCUSED_RELEASE_DELAY: Duration = Duration::from_secs(5);
 
 /// A window still hidden this long after it was hidden is released again (`HiddenAgain`), its stores with it.
 const HIDDEN_PURGE_AFTER: Duration = Duration::from_secs(300);
-/// Shorter delay before `HiddenAgain` while a detected game is running (`30 s`).
-const HIDDEN_PURGE_GAME_AFTER: Duration = Duration::from_secs(30);
+/// Shorter delay before `HiddenAgain` while a detected game is running (`60 s`).
+const HIDDEN_PURGE_GAME_AFTER: Duration = Duration::from_secs(60);
 /// Poll interval for main-window occlusion while shown and unfocused behind other applications.
 const OCCLUSION_POLL_INTERVAL: Duration = Duration::from_millis(500);
 /// Upper bound on top-level windows inspected above the main window in Z-order.
@@ -234,10 +234,10 @@ pub(super) fn remaining_hidden_purge(
 }
 
 /// Whether `SpriteComposites` (nameplates and member avatar composites) are dropped for `reason`.
-/// Immediate `Hidden` is kept intact so quick Alt-Tab never flashes uncomposed rows; sustained hides
-/// (`HiddenAgain`) and `Critical` pressure release them and rebuild seamlessly on restore.
+/// Keep them hot across `Hidden` and `HiddenAgain` so the visible UI restores immediately; only
+/// `Critical` (< 5% physical RAM) drops them and rebuilds on restore.
 pub(crate) fn releases_sprite_composites(reason: Reason) -> bool {
-    matches!(reason, HiddenAgain | Critical)
+    matches!(reason, Critical)
 }
 
 thread_local! {
@@ -1203,10 +1203,10 @@ mod tests {
     }
 
     #[test]
-    fn sprite_composites_release_on_hidden_again_and_critical_only() {
+    fn sprite_composites_release_on_critical_only() {
         assert!(!releases_sprite_composites(Unfocused));
         assert!(!releases_sprite_composites(Hidden));
-        assert!(releases_sprite_composites(HiddenAgain));
+        assert!(!releases_sprite_composites(HiddenAgain));
         assert!(!releases_sprite_composites(Moderate));
         assert!(releases_sprite_composites(Critical));
     }
@@ -1282,7 +1282,8 @@ mod tests {
         assert!(releases_prepared_lottie(SuspendHidden));
         assert!(releases_prepared_lottie(Critical));
 
-        assert_eq!(HIDDEN_DETACH_AFTER, Duration::from_secs(45));
+        assert_eq!(HIDDEN_DETACH_AFTER, Duration::from_secs(180));
+        assert_eq!(HIDDEN_PURGE_GAME_AFTER, Duration::from_secs(60));
         assert!(should_run_hidden_detach(5, 5, false));
         // Restored before the grace timer fired: cancelled.
         assert!(!should_run_hidden_detach(5, 6, true));

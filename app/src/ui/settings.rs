@@ -506,8 +506,33 @@ const ACCOUNT_KEYS: [&str; 4] = [
 const ACCOUNT_SCROLL_MARGIN: f32 = 16. + 8. + 52.;
 
 /// The NEW badges on Account Status (subnav entry and Age Group row) go once the category has been in view
-/// (`account-status-darker-cozy` shows neither).
+/// (`account-status-darker-cozy` shows neither), and stay dismissed across restarts in local storage.
 static ACCOUNT_STATUS_SEEN: AtomicBool = AtomicBool::new(false);
+const ACCOUNT_STATUS_SEEN_KEY: &str = "account_status_badge_seen";
+
+impl Root {
+    fn account_status_badge_seen(&self) -> bool {
+        if ACCOUNT_STATUS_SEEN.load(Ordering::Relaxed) {
+            return true;
+        }
+        let persisted = self.stores.content_dismissed(AGE_NOTICE_CONTENT)
+            || crate::storage::get(ACCOUNT_STATUS_SEEN_KEY)
+                .and_then(|value| value.as_bool())
+                .unwrap_or(false);
+        if persisted {
+            ACCOUNT_STATUS_SEEN.store(true, Ordering::Relaxed);
+        }
+        persisted
+    }
+
+    fn mark_account_status_badge_seen(&self) {
+        if !ACCOUNT_STATUS_SEEN.swap(true, Ordering::Relaxed)
+            && !crate::storage::settings_writes_blocked()
+        {
+            crate::storage::set(ACCOUNT_STATUS_SEEN_KEY, serde_json::Value::Bool(true));
+        }
+    }
+}
 
 /// `TINY_BRONCO_NOTICE` of module 554146: the age group notice over Account Status, gone once dismissed
 /// (`onDismiss` of `ACCOUNT_STANDING_CATEGORY`, module 158935).
@@ -1658,7 +1683,7 @@ impl Root {
 
     /// The height of a page's category list: its rows, the 16px between them and 8px above and under.
     fn settings_subnav_height(&self, anchors: &[Anchor], window: &mut Window) -> f32 {
-        let seen = ACCOUNT_STATUS_SEEN.load(Ordering::Relaxed);
+        let seen = self.account_status_badge_seen();
         let rows: f32 = anchors
             .iter()
             .map(|anchor| {
@@ -1686,9 +1711,9 @@ impl Root {
             usize::MAX
         };
         if anchors.get(current).and_then(|anchor| anchor.key) == Some(ACCOUNT_KEYS[2]) {
-            ACCOUNT_STATUS_SEEN.store(true, Ordering::Relaxed);
+            self.mark_account_status_badge_seen();
         }
-        let seen = ACCOUNT_STATUS_SEEN.load(Ordering::Relaxed);
+        let seen = self.account_status_badge_seen();
         let heights: Vec<f32> = anchors
             .iter()
             .map(|anchor| {
@@ -2726,7 +2751,7 @@ impl Root {
                     }))
                     .child(
                         Row::new(dc_intl::tr("Age Group"))
-                            .badge_if(notice_eligible && !ACCOUNT_STATUS_SEEN.load(Ordering::Relaxed))
+                            .badge_if(notice_eligible && !self.account_status_badge_seen())
                             .leading(tile(
                                 age_icon,
                                 "--background-mod-subtle",

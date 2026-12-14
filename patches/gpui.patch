@@ -11619,7 +11619,7 @@ index 55f18b50c0..9fe39287b7 100644
          gpui::profiler::save_task_timing();
      }
 diff --git a/crates/gpui_windows/src/events.rs b/crates/gpui_windows/src/events.rs
-index 4dd0c38c03..a4fb9fc551 100644
+index 4dd0c38c03..3f1525045c 100644
 --- a/crates/gpui_windows/src/events.rs
 +++ b/crates/gpui_windows/src/events.rs
 @@ -97,7 +97,7 @@ impl WindowsWindowInner {
@@ -11696,12 +11696,13 @@ index 4dd0c38c03..a4fb9fc551 100644
              return Some(0);
          }
  
-@@ -237,18 +259,21 @@ impl WindowsWindowInner {
+@@ -237,18 +259,22 @@ impl WindowsWindowInner {
          let new_size = size(DevicePixels(width), DevicePixels(height));
  
          let scale_factor = self.state.scale_factor.get();
 -        let mut should_resize_renderer = false;
 +        self.restore_frame_callback();
++        self.state.frame_demand.wake_on_show();
 +        // The renderer resizes only when the size changed, so this is free on a plain restore and right when the
 +        // window came back at another size (a monitor or DPI change while it was minimized).
 +        self.handle_size_change(new_size, scale_factor, true);
@@ -11724,7 +11725,7 @@ index 4dd0c38c03..a4fb9fc551 100644
      }
  
      fn handle_size_change(
-@@ -790,6 +815,25 @@ impl WindowsWindowInner {
+@@ -790,6 +816,25 @@ impl WindowsWindowInner {
              if self.state.is_maximized() {
                  let dpi = GetDpiForWindow(handle);
                  (*params).rgrc[0].top += get_frame_thicknessx(dpi);
@@ -11750,7 +11751,15 @@ index 4dd0c38c03..a4fb9fc551 100644
              }
              Some(result.0 as isize)
          }
-@@ -877,6 +921,7 @@ impl WindowsWindowInner {
+@@ -819,6 +864,7 @@ impl WindowsWindowInner {
+         // (especially the Alt key) because Windows doesn't always send key-up events to
+         // windows that have lost focus.
+         if activated {
++            this.state.frame_demand.wake_on_show();
+             this.state.last_reported_modifiers.set(None);
+             this.state.last_reported_capslock.set(None);
+ 
+@@ -877,6 +923,7 @@ impl WindowsWindowInner {
          lparam: LPARAM,
      ) -> Option<isize> {
          let new_dpi = wparam.loword() as f32;
@@ -11758,7 +11767,7 @@ index 4dd0c38c03..a4fb9fc551 100644
  
          let is_maximized = self.state.is_maximized();
          let new_scale_factor = new_dpi / USER_DEFAULT_SCREEN_DPI as f32;
-@@ -956,6 +1001,10 @@ impl WindowsWindowInner {
+@@ -956,6 +1003,10 @@ impl WindowsWindowInner {
      }
  
      fn set_display(&self, display: WindowsDisplay) {
@@ -11769,7 +11778,7 @@ index 4dd0c38c03..a4fb9fc551 100644
          self.state.display.set(display);
          if let Some(mut callback) = self.state.callbacks.display_changed.take() {
              callback();
-@@ -1167,7 +1216,7 @@ impl WindowsWindowInner {
+@@ -1167,7 +1218,7 @@ impl WindowsWindowInner {
          None
      }
  
@@ -11778,7 +11787,7 @@ index 4dd0c38c03..a4fb9fc551 100644
          let had_cursor = self.state.current_cursor.get().is_some();
  
          self.state.current_cursor.set(if lparam.0 == 0 {
-@@ -1176,7 +1225,13 @@ impl WindowsWindowInner {
+@@ -1176,7 +1227,13 @@ impl WindowsWindowInner {
              Some(HCURSOR(lparam.0 as _))
          });
  
@@ -11793,7 +11802,15 @@ index 4dd0c38c03..a4fb9fc551 100644
              unsafe { SetCursor(self.state.current_cursor.get()) };
          }
  
-@@ -1315,7 +1370,7 @@ impl WindowsWindowInner {
+@@ -1275,6 +1332,7 @@ impl WindowsWindowInner {
+     ) -> Option<isize> {
+         self.report_visibility();
+         if wparam.0 == 1 {
++            self.state.frame_demand.wake_on_show();
+             self.draw_window(handle, false);
+         }
+         None
+@@ -1315,7 +1373,7 @@ impl WindowsWindowInner {
              return None;
          }
          match message {
@@ -11802,7 +11819,7 @@ index 4dd0c38c03..a4fb9fc551 100644
              WM_GPUI_FORCE_UPDATE_WINDOW => self.draw_window(handle, true),
              WM_GPUI_GPU_DEVICE_LOST => self.handle_device_lost(lparam),
              _ => unreachable!(),
-@@ -1328,14 +1383,19 @@ impl WindowsWindowInner {
+@@ -1328,14 +1386,19 @@ impl WindowsWindowInner {
          }
          let devices = lparam.0 as *const DirectXDevices;
          let devices = unsafe { &*devices };
@@ -11829,7 +11846,7 @@ index 4dd0c38c03..a4fb9fc551 100644
          // Make sure the first `draw_window` after recovery (whether it comes
          // from the forced WM_GPUI_FORCE_UPDATE_WINDOW or a stray WM_PAINT in
          // between) is treated as a forced render so it both clears
-@@ -1346,11 +1406,21 @@ impl WindowsWindowInner {
+@@ -1346,11 +1409,21 @@ impl WindowsWindowInner {
  
      fn handle_dm_pointer_hit_test(&self, wparam: WPARAM) -> Option<isize> {
          self.state.direct_manipulation.on_pointer_hit_test(wparam);
@@ -11851,7 +11868,7 @@ index 4dd0c38c03..a4fb9fc551 100644
          let Some(_guard) = self.state.draw_coordinator.try_begin_draw() else {
              log::debug!("deferring re-entrant draw of window {handle:?}");
              if force_render {
-@@ -1358,16 +1428,48 @@ impl WindowsWindowInner {
+@@ -1358,16 +1431,48 @@ impl WindowsWindowInner {
              }
              // Validate the region so a nested message pump doesn't keep
              // re-dispatching WM_PAINT for the still-invalid region in a busy
@@ -11905,7 +11922,7 @@ index 4dd0c38c03..a4fb9fc551 100644
  
          let events = self.state.direct_manipulation.drain_events();
          if !events.is_empty() {
-@@ -1379,7 +1481,19 @@ impl WindowsWindowInner {
+@@ -1379,7 +1484,19 @@ impl WindowsWindowInner {
              }
          }
  
@@ -11926,7 +11943,7 @@ index 4dd0c38c03..a4fb9fc551 100644
          if force_render {
              // Re-enable drawing after a device loss recovery. The forced render
              // will rebuild the scene with fresh atlas textures.
-@@ -1389,14 +1503,17 @@ impl WindowsWindowInner {
+@@ -1389,14 +1506,17 @@ impl WindowsWindowInner {
              (None, FrameRequestSource::NativeCallback),
              |(at, source)| (Some(at), source),
          );
@@ -11947,10 +11964,10 @@ index 4dd0c38c03..a4fb9fc551 100644
  
 diff --git a/crates/gpui_windows/src/frame_demand.rs b/crates/gpui_windows/src/frame_demand.rs
 new file mode 100644
-index 0000000000..873de67e3a
+index 0000000000..6cf214cf2b
 --- /dev/null
 +++ b/crates/gpui_windows/src/frame_demand.rs
-@@ -0,0 +1,470 @@
+@@ -0,0 +1,499 @@
 +//! Which windows the vsync thread invalidates.
 +//!
 +//! The vsync thread used to invalidate every window on every vsync, so an idle window still took a `WM_PAINT` and a
@@ -12083,6 +12100,19 @@ index 0000000000..873de67e3a
 +    /// Records that a skipped paint occurred while occluded so uncovering triggers a fresh frame.
 +    pub(crate) fn note_occluded_dirty(&self) {
 +        self.dirty_while_occluded.store(true, Ordering::Release);
++    }
++
++    /// Unconditionally wakes the vsync thread when a previously hidden or minimized window becomes shown again.
++    /// Unlike `wake`, this notifies `VSYNC_GATE` even if `wanted` was already `true` while hidden.
++    pub(crate) fn wake_on_show(&self) {
++        if self.occluded.load(Ordering::Acquire) {
++            self.dirty_while_occluded.store(true, Ordering::Release);
++            return;
++        }
++        crate::health::woken();
++        self.woken.store(true, Ordering::Release);
++        self.wanted.store(true, Ordering::Release);
++        self.gate.notify();
 +    }
 +
 +    /// Something changed or asked for a frame: the window wants frames again.
@@ -12323,6 +12353,22 @@ index 0000000000..873de67e3a
 +        assert!(!demand.is_occluded());
 +        assert!(demand.wanted(), "uncovering must immediately resume frames");
 +        assert!(waiter.join().unwrap(), "uncovering must notify VsyncGate");
++    }
++
++    #[test]
++    fn wake_on_show_notifies_gate_even_when_already_wanted() {
++        static GATE: VsyncGate = VsyncGate::new();
++        let demand = FrameDemand::with_gate(&GATE);
++        assert!(demand.wanted(), "demand should start wanted");
++
++        let waiter = std::thread::spawn(|| GATE.wait(Duration::from_secs(5)));
++        std::thread::sleep(Duration::from_millis(15));
++        demand.wake_on_show();
++        assert!(demand.wanted());
++        assert!(
++            waiter.join().unwrap(),
++            "wake_on_show must notify VsyncGate even when wanted was already true"
++        );
 +    }
 +
 +    const SECOND: u64 = 1_000_000_000;
