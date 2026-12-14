@@ -15,7 +15,9 @@ use std::time::Duration;
 use zeroize::Zeroize;
 
 /// The service name every entry lives under.
-pub const SERVICE: &str = "gravecord";
+pub const SERVICE: &str = "shadowcord";
+/// Previous service name kept for one-time non-destructive credential migration.
+const LEGACY_SERVICE: &str = "gravecord";
 /// The environment variable naming a separate profile: its own credential service and its own data folder, so a
 /// second copy of the app keeps its login apart from the installed one's.
 pub const PROFILE_VAR: &str = "GRAVECORD_PROFILE";
@@ -164,7 +166,17 @@ impl Store {
     }
 
     pub fn load(&self, name: &str) -> Result<Option<Token>, CredentialError> {
-        request_with(worker(), Operation::Load(self.target(name)), TIMEOUT)
+        let answer = request_with(worker(), Operation::Load(self.target(name)), TIMEOUT)?;
+        if answer.is_none() && self.service == SERVICE {
+            let legacy_target = format!("{LEGACY_SERVICE}/{name}");
+            if let Ok(Some(token)) =
+                request_with(worker(), Operation::Load(legacy_target), TIMEOUT)
+            {
+                let _ = self.save(name, &token);
+                return Ok(Some(token));
+            }
+        }
+        Ok(answer)
     }
 
     pub fn save(&self, name: &str, token: &Token) -> Result<(), CredentialError> {
@@ -218,7 +230,7 @@ mod native {
 
     pub fn write(target: &str, secret: &[u8]) -> Result<(), CredentialError> {
         let mut name = wide(target);
-        let mut user = wide("gravecord");
+        let mut user = wide("shadowcord");
         let mut blob = secret.to_vec();
         let credential = CREDENTIALW {
             Flags: 0,
@@ -278,8 +290,8 @@ mod tests {
 
     #[test]
     fn a_profile_has_its_own_service() {
-        assert_eq!(service_for(None), "gravecord");
-        assert_eq!(service_for(Some("qr-test")), "gravecord-qr-test");
+        assert_eq!(service_for(None), "shadowcord");
+        assert_eq!(service_for(Some("qr-test")), "shadowcord-qr-test");
         assert!(valid_profile("qr-test_2"));
         assert!(!valid_profile(""));
         assert!(!valid_profile("plugins"));
@@ -351,7 +363,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn credential_manager_round_trip() {
-        let service = format!("gravecord-test-{}", std::process::id());
+        let service = format!("shadowcord-test-{}", std::process::id());
         let store = Store::new(service);
         let name = account_entry("test-entry");
         let _ = store.forget(&name);

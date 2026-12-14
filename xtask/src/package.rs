@@ -467,7 +467,7 @@ fn update_manifest(version: &str, channel: &str, body: &[u8]) -> Vec<u8> {
         "version": version,
         "channel": channel,
         "package": {
-            "name": "gravecord-setup.exe",
+            "name": "shadowcord-setup.exe",
             "size": body.len(),
             "sha256": hex(&dc_release::authenticode::digest(body)),
         },
@@ -535,19 +535,19 @@ enum Portable {
 /// left exactly as it was and the whole new build (exe plus assets) goes to `dist\gravecord-next\`.
 fn refresh_portable(dist: &Path, app_exe: &Path, assets: &Path) -> Result<Portable> {
     let exe_data = std::fs::read(app_exe)?;
-    let target = dist.join("gravecord.exe");
+    let target = dist.join("shadowcord.exe");
     match write_replacing(&target, &exe_data) {
         Ok(()) => {
             mirror(assets, &dist.join("app").join("assets"))?;
             Ok(Portable::Refreshed)
         }
         Err(error) => {
-            let next = dist.join("gravecord-next");
+            let next = dist.join("shadowcord-next");
             std::fs::create_dir_all(&next)?;
-            write_replacing(&next.join("gravecord.exe"), &exe_data)?;
+            write_replacing(&next.join("shadowcord.exe"), &exe_data)?;
             mirror(assets, &next.join("app").join("assets"))?;
             println!(
-                "portable gravecord.exe is locked ({error}); {} left untouched",
+                "portable shadowcord.exe is locked ({error}); {} left untouched",
                 dist.display()
             );
             Ok(Portable::Beside(next))
@@ -634,8 +634,8 @@ pub fn run(
         build(repo, nightly, stamped_version, &source.commit, dirty)?;
     }
     let release = repo.join(TARGET_DIR).join("release");
-    let app_exe = release.join("gravecord.exe");
-    let stub_path = release.join("gravecord-setup.exe");
+    let app_exe = release.join("shadowcord.exe");
+    let stub_path = release.join("shadowcord-setup.exe");
     let assets = repo.join("app/assets");
     let dist = if nightly {
         dist_dir(repo).join("nightly")
@@ -660,7 +660,7 @@ pub fn run(
         if nightly { "nightly" } else { "stable" },
         &key,
     )?;
-    let setup = dist.join("gravecord-setup.exe");
+    let setup = dist.join("shadowcord-setup.exe");
     if is_four_part_version(&version) {
         verify_through_signature(&image, &version, key.verifying_key().as_bytes())
             .context("the 4-part setup failed manifest verification")?;
@@ -686,16 +686,16 @@ pub fn run(
 
     if nightly {
         println!(
-            "publish: the `nightly` pre-release of the update repository, its name `{version}`, gravecord-setup.exe as \
+            "publish: the `nightly` pre-release of the update repository, its name `{version}`, shadowcord-setup.exe as \
              its only file"
         );
     } else {
-        println!("publish: a release tagged v{version} with gravecord-setup.exe as its only file");
+        println!("publish: a release tagged v{version} with shadowcord-setup.exe as its only file");
     }
 
     // The portable folder. The exe may be locked because it is running; the setup is written either way.
     match refresh_portable(&dist, &app_exe, &assets)? {
-        Portable::Refreshed => println!("portable: {}", dist.join("gravecord.exe").display()),
+        Portable::Refreshed => println!("portable: {}", dist.join("shadowcord.exe").display()),
         Portable::Beside(next) => println!(
             "portable NOT refreshed: complete new build (exe and app\\assets) written to {}",
             next.display()
@@ -715,34 +715,34 @@ pub fn run(
     Ok(())
 }
 
-pub(crate) const PORTABLE_ZIP: &str = "gravecord-portable.zip";
+pub(crate) const PORTABLE_ZIP: &str = "shadowcord-portable.zip";
 
 /// The text file at the top of the portable zip.
 fn portable_readme(version: &str) -> String {
     format!(
-        "gravecord {version}, portable build\r\n\
+        "Shadowcord {version}, portable build\r\n\
          \r\n\
-         Extract the gravecord folder anywhere you can write to and run gravecord.exe. Nothing is installed: no\r\n\
-         Start Menu entry, no Apps & features entry, no uninstaller. Settings are kept in %LOCALAPPDATA%\\gravecord\r\n\
+         Extract the shadowcord folder anywhere you can write to and run shadowcord.exe. Nothing is installed: no\r\n\
+         Start Menu entry, no Apps & features entry, no uninstaller. Settings are kept in %LOCALAPPDATA%\\shadowcord\r\n\
          and the sign-in in Windows Credential Manager, the same places the installed app uses.\r\n\
          \r\n\
-         Updates: the portable build does not update itself. To update, download the new gravecord-portable.zip\r\n\
-         and replace this folder with the new one; your settings stay where they are. gravecord-setup.exe installs\r\n\
+         Updates: the portable build does not update itself. To update, download the new shadowcord-portable.zip\r\n\
+         and replace this folder with the new one; your settings stay where they are. shadowcord-setup.exe installs\r\n\
          a copy that updates itself instead.\r\n\
          \r\n\
-         Source and license (GPL-3.0-or-later): https://github.com/LoreanXavier/gravecord\r\n"
+         Source and license (GPL-3.0-or-later): https://github.com/SHADXWBXRN244/gravecord\r\n"
     )
 }
 
-/// `gravecord-portable.zip`: a `gravecord` folder holding `gravecord.exe`, `app/assets/**` and `README.txt`.
+/// `shadowcord-portable.zip`: a `shadowcord` folder holding `shadowcord.exe`, `app/assets/**` and `README.txt`.
 fn portable_zip(app_exe: &Path, assets: &Path, version: &str) -> Result<Vec<u8>> {
     let mut entries = vec![crate::zip::Entry {
-        name: "gravecord/README.txt".into(),
+        name: "shadowcord/README.txt".into(),
         data: portable_readme(version).into_bytes(),
     }];
     for entry in payload::collect(app_exe, assets)? {
         entries.push(crate::zip::Entry {
-            name: format!("gravecord/{}", entry.path),
+            name: format!("shadowcord/{}", entry.path),
             data: entry.data,
         });
     }
@@ -872,7 +872,7 @@ mod tests {
         let stub = dc_release::authenticode::test_image(4096 + 3);
         let image = payload::append(&stub, &archive).unwrap();
         let signed = sign(&image, "0.3.1", "stable", &key).unwrap();
-        let setup = base.join("gravecord-setup.exe");
+        let setup = base.join("shadowcord-setup.exe");
         std::fs::write(&setup, &signed).unwrap();
         let public = key.verifying_key().to_bytes();
         crate::legacy_v0_3_0::check(&setup, "0.3.1", &public).unwrap();
@@ -920,14 +920,14 @@ mod tests {
         let data = portable_zip(&exe, &assets, "0.3.1").unwrap();
         let text = String::from_utf8_lossy(&data);
         for name in [
-            "gravecord/README.txt",
-            "gravecord/gravecord.exe",
-            "gravecord/app/assets/icons/a.svg",
+            "shadowcord/README.txt",
+            "shadowcord/shadowcord.exe",
+            "shadowcord/app/assets/icons/a.svg",
         ] {
             assert!(text.contains(name), "{name}");
         }
         let readme = portable_readme("0.3.1");
-        assert!(readme.contains("gravecord 0.3.1"));
+        assert!(readme.contains("Shadowcord 0.3.1"));
         assert!(readme.contains("does not update itself"));
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -1011,7 +1011,7 @@ mod tests {
         let base = scratch("ok");
         let dist = base.join("dist");
         std::fs::create_dir_all(dist.join("app/assets")).unwrap();
-        std::fs::write(dist.join("gravecord.exe"), "exe-old").unwrap();
+        std::fs::write(dist.join("shadowcord.exe"), "exe-old").unwrap();
         std::fs::write(dist.join("app/assets/stale.svg"), "x").unwrap();
         let (exe, assets) = source(&base, "new");
         assert_eq!(
@@ -1019,7 +1019,7 @@ mod tests {
             Portable::Refreshed
         );
         assert_eq!(
-            std::fs::read(dist.join("gravecord.exe")).unwrap(),
+            std::fs::read(dist.join("shadowcord.exe")).unwrap(),
             b"exe-new"
         );
         assert_eq!(
@@ -1036,22 +1036,22 @@ mod tests {
         let base = scratch("locked");
         let dist = base.join("dist");
         std::fs::create_dir_all(dist.join("app/assets/icons")).unwrap();
-        std::fs::write(dist.join("gravecord.exe"), "exe-old").unwrap();
+        std::fs::write(dist.join("shadowcord.exe"), "exe-old").unwrap();
         std::fs::write(dist.join("app/assets/icons/a.svg"), "asset-old").unwrap();
         let (exe, assets) = source(&base, "new");
         // Held open without sharing: replacing it fails, the way a running exe does.
         let held = std::fs::OpenOptions::new()
             .read(true)
             .share_mode(0)
-            .open(dist.join("gravecord.exe"))
+            .open(dist.join("shadowcord.exe"))
             .unwrap();
         let outcome = refresh_portable(&dist, &exe, &assets).unwrap();
         drop(held);
-        let next = dist.join("gravecord-next");
+        let next = dist.join("shadowcord-next");
         assert_eq!(outcome, Portable::Beside(next.clone()));
         // The old folder is exactly as it was: old exe, old assets.
         assert_eq!(
-            std::fs::read(dist.join("gravecord.exe")).unwrap(),
+            std::fs::read(dist.join("shadowcord.exe")).unwrap(),
             b"exe-old"
         );
         assert_eq!(
@@ -1060,14 +1060,14 @@ mod tests {
         );
         // The new folder is complete and consistent.
         assert_eq!(
-            std::fs::read(next.join("gravecord.exe")).unwrap(),
+            std::fs::read(next.join("shadowcord.exe")).unwrap(),
             b"exe-new"
         );
         assert_eq!(
             std::fs::read(next.join("app/assets/icons/a.svg")).unwrap(),
             b"asset-new"
         );
-        assert!(!dist.join("gravecord.exe.tmp").exists());
+        assert!(!dist.join("shadowcord.exe.tmp").exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -111,7 +111,7 @@ impl Write for Writer {
             }
             if let Some(sink) = tester {
                 if sink.written + buffer.len() as u64 > TESTER_FILE_BYTES
-                    && let Some((file, _)) = new_file(&sink.folder, "gravecord")
+                    && let Some((file, _)) = new_file(&sink.folder, "shadowcord")
                 {
                     sink.file = file;
                     sink.written = 0;
@@ -139,7 +139,10 @@ impl<'a> MakeWriter<'a> for Writer {
 
 /// Whether a debug log file takes an event of this target: the app and its own crates, not the HTTP stack's chatter.
 fn ours(target: &str) -> bool {
-    target.starts_with("gravecord") || target.starts_with("dc_") || target.starts_with("app")
+    target.starts_with("shadowcord")
+        || target.starts_with("gravecord")
+        || target.starts_with("dc_")
+        || target.starts_with("app")
 }
 
 /// Passes what gpui and its platform crates log through the `log` crate into the log file: their warnings and errors
@@ -343,7 +346,7 @@ fn new_file(folder: &Path, prefix: &str) -> Option<(File, PathBuf)> {
 
 /// Switches the debug log file on: a new file in `folder`, the older ones beyond [`KEEP_FILES`] removed.
 pub fn start_file(folder: &Path) -> Option<PathBuf> {
-    let (file, path) = new_file(folder, "gravecord-voice")?;
+    let (file, path) = new_file(folder, "shadowcord-voice")?;
     let mut sinks = SINKS.lock().ok()?;
     sinks.debug = Some(file);
     DEBUG.store(true, Ordering::Release);
@@ -357,7 +360,7 @@ pub fn start_file(folder: &Path) -> Option<PathBuf> {
 /// Addresses in it have no queries (`dc_http::redact`) and tokens are never logged. Lines can still name user ids
 /// and the paths of requests (a channel or message id), so read a file before posting it publicly.
 pub fn start_tester_file(folder: &Path) -> Option<PathBuf> {
-    let (file, path) = new_file(folder, "gravecord")?;
+    let (file, path) = new_file(folder, "shadowcord")?;
     let mut sinks = SINKS.lock().ok()?;
     sinks.tester = Some(TesterSink {
         folder: folder.to_owned(),

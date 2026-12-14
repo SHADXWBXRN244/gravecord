@@ -15,7 +15,7 @@
 use std::path::Path;
 
 /// The Run value's name: the exe's file name without `.exe`, as the official `appName` is.
-pub const VALUE_NAME: &str = "gravecord";
+pub const VALUE_NAME: &str = "shadowcord";
 #[cfg(not(unix))]
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 #[cfg(not(unix))]
@@ -292,7 +292,7 @@ mod registry {
             "[Desktop Entry]\nType=Application\nExec={command}\nHidden=false\nNoDisplay=false\n\
              Name={VALUE_NAME}\nIcon={}\nComment=Text and voice chat for gamers.\n\
              X-GNOME-Autostart-enabled=true\n",
-            exe_dir.join("gravecord.png").display()
+            exe_dir.join("shadowcord.png").display()
         )
     }
 
@@ -581,7 +581,7 @@ mod tests {
 
     #[test]
     fn the_real_value_is_gravecords_own_and_never_discords() {
-        assert_eq!(Entry::real().name, "gravecord");
+        assert_eq!(Entry::real().name, "shadowcord");
         assert!(!Entry::real().name.to_lowercase().contains("discord"));
     }
 

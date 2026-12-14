@@ -105,13 +105,13 @@ jobs:
               cargo xtask package
             }
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            "release_name=Gravecord $tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+            "release_name=Shadowcord $tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           }
           $distRoot = Join-Path (Split-Path $PWD -Parent) "gravecord-dist"
           $dist = if ($isNightly) { Join-Path $distRoot "nightly" } else { $distRoot }
-          $zipOut = Join-Path $PWD "gravecord-portable.zip"
-          Compress-Archive -Path (Join-Path $dist "gravecord.exe"), (Join-Path $dist "app") -DestinationPath $zipOut -CompressionLevel Optimal
-          Copy-Item (Join-Path $dist "gravecord-setup.exe") (Join-Path $PWD "gravecord-setup.exe") -Force
+          $zipOut = Join-Path $PWD "shadowcord-portable.zip"
+          Compress-Archive -Path (Join-Path $dist "shadowcord.exe"), (Join-Path $dist "app") -DestinationPath $zipOut -CompressionLevel Optimal
+          Copy-Item (Join-Path $dist "shadowcord-setup.exe") (Join-Path $PWD "shadowcord-setup.exe") -Force
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -121,8 +121,8 @@ jobs:
           prerelease: ${{ contains(inputs.tag || github.ref_name, 'nightly') }}
           make_latest: ${{ contains(inputs.tag || github.ref_name, 'nightly') && 'false' || 'true' }}
           body: |
-            > **Важно:** Автообновления приходят **только на прямую установку** (`gravecord-setup.exe`). На portable-версию (`gravecord-portable.zip`) автообновления не приходят.
+            > **Важно:** Автообновления приходят **только на прямую установку** (`shadowcord-setup.exe`). На portable-версию (`shadowcord-portable.zip`) автообновления не приходят.
           files: |
-            gravecord-setup.exe
-            gravecord-portable.zip
+            shadowcord-setup.exe
+            shadowcord-portable.zip
           generate_release_notes: true

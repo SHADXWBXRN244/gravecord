@@ -205,7 +205,7 @@ fn append_log(dir: &Path, text: &str) {
 
 /// What the user is told when startup fails: the whole error chain, plainly.
 fn fatal_text(error: &anyhow::Error) -> String {
-    format!("gravecord could not start.\n\n{error:#}")
+    format!("Shadowcord could not start.\n\n{error:#}")
 }
 
 /// A fatal error returned from `main`: written to the active profile's `panic.log`, and shown in a message box
@@ -218,7 +218,7 @@ fn report_fatal(error: &anyhow::Error) {
         append_log(&dir, &format!("fatal startup error: {error:#}\n"));
     }
     if !storage::is_capture_run() {
-        native_message("gravecord", &text);
+        native_message("Shadowcord", &text);
     }
 }
 
@@ -677,7 +677,7 @@ fn run() -> Result<()> {
     let (mut instance, instance_error) = match instance::claim() {
         Ok(instance::Launch::Forwarded) => return Ok(()),
         Ok(instance::Launch::Unresponsive) => {
-            native_message("gravecord", instance::NOT_RESPONDING);
+            native_message("Shadowcord", instance::NOT_RESPONDING);
             return Ok(());
         }
         Ok(instance::Launch::Primary(instance)) => (instance, None),
@@ -757,7 +757,7 @@ fn run() -> Result<()> {
     }
     notifications::configure_process();
     let assets_root = find_assets().context(
-        "The program files are incomplete: the app/assets folder was not found next to gravecord.exe. Reinstall gravecord.",
+        "The program files are incomplete: the app/assets folder was not found next to shadowcord.exe. Reinstall Shadowcord.",
     )?;
     let capture = capture_args();
 
@@ -773,7 +773,7 @@ fn run() -> Result<()> {
         // driver poll error but an interrupt (`runtime/io/driver.rs`); the one seen, OS error 1450 (no system
         // resources) under a machine-wide shortage, is outside this process: handles, threads and sockets stay flat
         // over a replayed soak and a half hour of the live client. In a release build that panic ends one worker.
-        .thread_name("gravecord-net")
+        .thread_name("shadowcord-net")
         .build()?;
     net::set_runtime_handle(runtime.handle().clone());
     // With a stored login the network starts now, beside the fonts and the window: the gateway's connection, its
@@ -942,7 +942,7 @@ fn run() -> Result<()> {
                             window_min_size: Some(min_size),
                             titlebar: Some(TitlebarOptions {
                                 title: Some(
-                            crate::ui::plugin_hooks::title::window_base_title("gravecord").into(),
+                            crate::ui::plugin_hooks::title::window_base_title("Shadowcord").into(),
                         ),
                                 appears_transparent: true,
                                 ..Default::default()
@@ -956,7 +956,7 @@ fn run() -> Result<()> {
                             // windows. It draws nothing while nothing changes either way.
                             inactive_frame_interval: None,
                             // Wayland matches the window to gravecord.desktop by it, the name dc_hotkey gives the portal.
-                            app_id: Some("gravecord".into()),
+                            app_id: Some("shadowcord".into()),
                             window_decorations: Some(window_frame::wanted()),
                             ..Default::default()
                         },
@@ -1318,9 +1318,9 @@ mod tests {
         let base = scratch("assets");
         // A stray folder far above the exe, and the real one beside it.
         std::fs::create_dir_all(base.join("app/assets")).unwrap();
-        let installed = base.join("Programs/gravecord");
+        let installed = base.join("Programs/Shadowcord");
         std::fs::create_dir_all(&installed).unwrap();
-        let exe = installed.join("gravecord.exe");
+        let exe = installed.join("shadowcord.exe");
         assert_eq!(assets_in(Some(&exe), Some(&installed), false), None);
         assert_eq!(
             assets_in(Some(&exe), Some(&installed), true),
@@ -1336,7 +1336,7 @@ mod tests {
         std::fs::create_dir_all(&build).unwrap();
         assert_eq!(
             assets_in(
-                Some(&build.join("gravecord.exe")),
+                Some(&build.join("shadowcord.exe")),
                 Some(&base.join("target")),
                 false
             ),
@@ -1344,7 +1344,7 @@ mod tests {
         );
         assert_eq!(
             assets_in(
-                Some(&build.join("gravecord.exe")),
+                Some(&build.join("shadowcord.exe")),
                 Some(&base.join("target")),
                 true
             ),

@@ -81,7 +81,7 @@ fn show(
     use zbus::zvariant::Value;
     let hints: HashMap<&str, Value> = HashMap::from([
         ("category", Value::from("im.received")),
-        ("desktop-entry", Value::from("gravecord")),
+        ("desktop-entry", Value::from("shadowcord")),
     ]);
     let icon = icon
         .map(|path| path.to_string_lossy().into_owned())
@@ -92,7 +92,7 @@ fn show(
         Some(SERVICE),
         "Notify",
         &(
-            "gravecord",
+            "Shadowcord",
             0u32,
             icon.as_str(),
             notice.title.as_str(),
@@ -214,10 +214,10 @@ fn update_launcher(launcher: Launcher) {
     ]);
     let sent = bus.emit_signal(
         None::<&str>,
-        "/com/canonical/unity/launcherentry/gravecord",
+        "/com/canonical/unity/launcherentry/shadowcord",
         "com.canonical.Unity.LauncherEntry",
         "Update",
-        &("application://gravecord.desktop", properties),
+        &("application://shadowcord.desktop", properties),
     );
     if let Err(error) = sent {
         tracing::debug!(%error, "launcher entry not updated");

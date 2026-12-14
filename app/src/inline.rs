@@ -4057,7 +4057,7 @@ mod tests {
         use gpui::{Hsla, ShapedLine};
 
         let piece = Piece {
-            text: "https://github.com/LoreanXavier/gravecord/releases/tag/nightly".to_owned(),
+            text: "https://github.com/SHADXWBXRN244/gravecord/releases/tag/nightly".to_owned(),
             color: Hsla::black(),
             size: px(12.),
             font: gpui::font("gg sans"),

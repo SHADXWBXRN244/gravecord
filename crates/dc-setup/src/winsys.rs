@@ -80,7 +80,7 @@ pub fn create_shortcut(link: &Path, target: &Path, work_dir: &Path) -> Result<()
         let shell: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
         shell.SetPath(PCWSTR(wide(target).as_ptr()))?;
         shell.SetWorkingDirectory(PCWSTR(wide(work_dir).as_ptr()))?;
-        shell.SetDescription(PCWSTR(wide("gravecord").as_ptr()))?;
+        shell.SetDescription(PCWSTR(wide("Shadowcord").as_ptr()))?;
         shell.SetIconLocation(PCWSTR(wide(target).as_ptr()), 0)?;
         // The toast notifier and the installed shortcut share this application identity.
         let properties: windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore =
@@ -157,7 +157,7 @@ fn set_dword(key: &Key, name: &str, value: u32) -> Result<()> {
 
 /// The Apps & features entry (per user, no administrator rights).
 pub fn register_uninstall(key_name: &str, entry: &UninstallEntry) -> Result<()> {
-    let exe = entry.dir.join("gravecord.exe");
+    let exe = entry.dir.join("shadowcord.exe");
     let uninstaller = entry.dir.join(crate::paths::UNINSTALLER);
     let mut key = HKEY::default();
     unsafe {
@@ -176,7 +176,7 @@ pub fn register_uninstall(key_name: &str, entry: &UninstallEntry) -> Result<()> 
         .context("Could not write the Apps & features entry")?;
     }
     let key = Key(key);
-    set_string(&key, "DisplayName", "gravecord")?;
+    set_string(&key, "DisplayName", "Shadowcord")?;
     set_string(&key, "DisplayVersion", entry.version)?;
     set_string(&key, "Publisher", PUBLISHER)?;
     set_string(&key, "InstallLocation", &entry.dir.display().to_string())?;
@@ -224,7 +224,7 @@ const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const STARTUP_APPROVED_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 /// The Run value the app's "open on startup" switch writes (`app/src/autostart.rs`).
-const STARTUP_VALUE: &str = "gravecord";
+const STARTUP_VALUE: &str = "shadowcord";
 const DISCORD_PROTOCOL_ROOT: &str = r"Software\Classes";
 const DISCORD_PROTOCOL_KEY: &str = r"Software\Classes\discord";
 const DISCORD_COMMAND_KEY: &str = r"Software\Classes\discord\shell\open\command";
@@ -466,7 +466,7 @@ fn classify(image: Option<&Path>, name: &str, wanted: &Path) -> Match {
     match image {
         Some(image) if crate::paths::same_path(image, wanted) => Match::Yes,
         Some(_) => Match::No,
-        None if name.eq_ignore_ascii_case("gravecord.exe") => Match::Unknown,
+        None if name.eq_ignore_ascii_case("shadowcord.exe") => Match::Unknown,
         None => Match::No,
     }
 }
@@ -488,7 +488,7 @@ pub fn running(exe: &Path) -> Vec<Running> {
             let name = String::from_utf16_lossy(
                 &entry.szExeFile[..entry.szExeFile.iter().position(|c| *c == 0).unwrap_or(0)],
             );
-            if name.eq_ignore_ascii_case(&wanted_name) || name.eq_ignore_ascii_case("gravecord.exe")
+            if name.eq_ignore_ascii_case(&wanted_name) || name.eq_ignore_ascii_case("shadowcord.exe")
             {
                 let image = image_path(entry.th32ProcessID);
                 match classify(image.as_deref(), &name, exe) {
@@ -739,7 +739,7 @@ pub fn pick_folder(owner: HWND, start: &Path) -> Option<PathBuf> {
             .SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)
             .ok()?;
         dialog
-            .SetTitle(PCWSTR(wide("Choose where to install gravecord").as_ptr()))
+            .SetTitle(PCWSTR(wide("Choose where to install Shadowcord").as_ptr()))
             .ok()?;
         let existing = start.ancestors().find(|dir| dir.is_dir());
         if let Some(existing) = existing
@@ -997,32 +997,32 @@ mod tests {
 
     #[test]
     fn a_startup_command_is_matched_to_its_install_folder() {
-        let dir = Path::new(r"C:\Users\x\AppData\Local\Programs\gravecord");
+        let dir = Path::new(r"C:\Users\x\AppData\Local\Programs\Shadowcord");
         assert!(startup_command_is_in(
-            r#""C:\Users\x\AppData\Local\Programs\gravecord\gravecord.exe" --start-inactive"#,
+            r#""C:\Users\x\AppData\Local\Programs\Shadowcord\shadowcord.exe" --start-inactive"#,
             dir
         ));
         assert!(startup_command_is_in(
-            r#""c:\users\x\appdata\local\programs\GRAVECORD\gravecord.exe" --start-inactive --start-minimized"#,
+            r#""c:\users\x\appdata\local\programs\SHADOWCORD\shadowcord.exe" --start-inactive --start-minimized"#,
             dir
         ));
         assert!(!startup_command_is_in(
-            r#""D:\other\gravecord.exe" --start-inactive"#,
+            r#""D:\other\shadowcord.exe" --start-inactive"#,
             dir
         ));
         assert!(!startup_command_is_in("", dir));
 
-        let reg = discord_protocol_values(&dir.join("gravecord.exe"));
+        let reg = discord_protocol_values(&dir.join("shadowcord.exe"));
         assert_eq!(reg.len(), 4);
         assert_eq!(reg[0].2, "URL:discord Protocol");
         assert_eq!(reg[1].1, Some("URL Protocol"));
         assert_eq!(
             reg[2].2,
-            r#""C:\Users\x\AppData\Local\Programs\gravecord\gravecord.exe",-1"#
+            r#""C:\Users\x\AppData\Local\Programs\Shadowcord\shadowcord.exe",-1"#
         );
         assert_eq!(
             reg[3].2,
-            r#""C:\Users\x\AppData\Local\Programs\gravecord\gravecord.exe" --url -- "%1""#
+            r#""C:\Users\x\AppData\Local\Programs\Shadowcord\shadowcord.exe" --url -- "%1""#
         );
         assert!(startup_command_is_in(&reg[3].2, dir));
     }
@@ -1065,7 +1065,7 @@ mod tests {
 
     #[test]
     fn the_shortcut_and_the_app_share_one_identity_constant() {
-        assert_eq!(crate::app_id::APP_ID, "gravecord.desktop");
+        assert_eq!(crate::app_id::APP_ID, "shadowcord.desktop");
     }
 
     #[test]
@@ -1094,7 +1094,7 @@ mod tests {
             classify(Some(Path::new(r"C:\elsewhere\x.exe")), "x.exe", &me),
             Match::No
         );
-        assert_eq!(classify(None, "GraveCord.EXE", &me), Match::Unknown);
+        assert_eq!(classify(None, "ShadowCord.EXE", &me), Match::Unknown);
         assert_eq!(classify(None, "other.exe", &me), Match::No);
         // This very process is found through the real process list, whatever the spelling asked for.
         for spelling in [&me, &upper, &slashes] {

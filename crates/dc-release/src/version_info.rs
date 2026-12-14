@@ -4,10 +4,10 @@
 //! `OUT_DIR` and compile it with the rest of their resources.
 
 /// The repository the binaries are built from.
-pub const REPOSITORY: &str = "https://github.com/LoreanXavier/gravecord";
-pub const PRODUCT: &str = "gravecord";
+pub const REPOSITORY: &str = "https://github.com/SHADXWBXRN244/gravecord";
+pub const PRODUCT: &str = "Shadowcord";
 pub const COPYRIGHT: &str =
-    "Copyright (C) gravecord contributors. Licensed under GPL-3.0-or-later.";
+    "Copyright (C) Shadowcord contributors. Licensed under GPL-3.0-or-later.";
 
 /// What differs between the two binaries.
 pub struct Binary<'a> {
@@ -107,19 +107,19 @@ mod tests {
     #[test]
     fn the_script_names_every_field_once() {
         let text = rc(&Binary {
-            description: "gravecord Setup",
-            internal_name: "gravecord-setup",
+            description: "Shadowcord Setup",
+            internal_name: "shadowcord-setup",
             version: "0.3.0-nightly.1",
         });
         assert!(text.starts_with("1 VERSIONINFO\nFILEVERSION 0,3,0,0\n"));
         assert!(text.contains("FILEFLAGS 0x2L"));
         for field in [
-            "\"CompanyName\", \"gravecord\"",
-            "\"FileDescription\", \"gravecord Setup\"",
+            "\"CompanyName\", \"Shadowcord\"",
+            "\"FileDescription\", \"Shadowcord Setup\"",
             "\"FileVersion\", \"0.3.0-nightly.1\"",
-            "\"InternalName\", \"gravecord-setup\"",
-            "\"OriginalFilename\", \"gravecord-setup.exe\"",
-            "\"ProductName\", \"gravecord\"",
+            "\"InternalName\", \"shadowcord-setup\"",
+            "\"OriginalFilename\", \"shadowcord-setup.exe\"",
+            "\"ProductName\", \"Shadowcord\"",
             "\"ProductVersion\", \"0.3.0-nightly.1\"",
             "GPL-3.0-or-later",
             "BLOCK \"040904B0\"",
@@ -129,8 +129,8 @@ mod tests {
         }
         assert!(
             rc(&Binary {
-                description: "gravecord",
-                internal_name: "gravecord",
+                description: "Shadowcord",
+                internal_name: "shadowcord",
                 version: "0.3.0",
             })
             .contains("FILEFLAGS 0x0L")

@@ -481,14 +481,14 @@ fn open(
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
                 // `<title>Discord Updater</title>`, with the app's name.
-                title: Some("gravecord Updater".into()),
+                title: Some("Shadowcord Updater".into()),
                 appears_transparent: true,
                 ..Default::default()
             }),
             focus,
             show,
             is_resizable: false,
-            app_id: Some("gravecord".into()),
+            app_id: Some("shadowcord".into()),
             ..Default::default()
         },
         |_, cx| {

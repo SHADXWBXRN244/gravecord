@@ -30,7 +30,7 @@ static LOAD_FAILED: AtomicBool = AtomicBool::new(false);
 /// `GRAVECORD_PROFILE` names (`dc_auth::credentials::profile`), which also keeps its own login entry.
 fn folder(capture: bool, profile: Option<&str>) -> String {
     if capture {
-        "gravecord-capture".to_owned()
+        "shadowcord-capture".to_owned()
     } else {
         dc_auth::credentials::service_for(profile)
     }
@@ -89,9 +89,57 @@ pub fn home_dir() -> Option<PathBuf> {
     }
 }
 
-/// `%LOCALAPPDATA%\gravecord` (or `gravecord-capture`): where this run keeps its files.
+fn copy_dir_missing(from: &Path, to: &Path) {
+    let Ok(entries) = std::fs::read_dir(from) else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(to);
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if name == ".cache" {
+            continue;
+        }
+        let src = entry.path();
+        let dst = to.join(&name);
+        if src.is_dir() {
+            copy_dir_missing(&src, &dst);
+        } else if !dst.exists() {
+            let _ = std::fs::copy(&src, &dst);
+        }
+    }
+}
+
+fn migrate_legacy_data_dir(local_app: &Path) {
+    static DONE: OnceLock<()> = OnceLock::new();
+    DONE.get_or_init(|| {
+        let target_dir = local_app.join(dc_auth::credentials::SERVICE);
+        let legacy_dir = local_app.join("gravecord");
+        let target_storage = target_dir.join("storage.json");
+        let legacy_storage = legacy_dir.join("storage.json");
+        if target_storage.exists() || !legacy_storage.exists() {
+            return;
+        }
+        if std::fs::create_dir_all(&target_dir).is_ok() {
+            let _ = std::fs::copy(&legacy_storage, &target_storage);
+            for sub in ["themes", "sounds"] {
+                let src = legacy_dir.join(sub);
+                if src.is_dir() {
+                    copy_dir_missing(&src, &target_dir.join(sub));
+                }
+            }
+        }
+    });
+}
+
+/// `%LOCALAPPDATA%\shadowcord` (or `shadowcord-capture`): where this run keeps its files.
 pub fn data_dir() -> Option<PathBuf> {
-    local_app_data().map(|dir| dir.join(folder(is_capture_run(), dc_auth::credentials::profile())))
+    let capture = is_capture_run();
+    let profile = dc_auth::credentials::profile();
+    let local = local_app_data()?;
+    if !capture && profile.is_none() {
+        migrate_legacy_data_dir(&local);
+    }
+    Some(local.join(folder(capture, profile)))
 }
 
 /// Where the start cache and the picture cache live: the data folder, or in a capture build the folder
@@ -106,6 +154,11 @@ pub fn cache_dir() -> Option<PathBuf> {
 }
 
 fn path() -> Option<PathBuf> {
+    if !is_capture_run() && dc_auth::credentials::profile().is_none() {
+        if let Some(local) = local_app_data() {
+            migrate_legacy_data_dir(&local);
+        }
+    }
     local_app_data().map(|dir| file_in(&dir, is_capture_run()))
 }
 
@@ -414,10 +467,10 @@ mod tests {
         let local = Path::new("C:\\Users\\someone\\AppData\\Local");
         let owner = file_in(local, false);
         let harness = file_in(local, true);
-        assert_eq!(owner, local.join("gravecord").join("storage.json"));
+        assert_eq!(owner, local.join("shadowcord").join("storage.json"));
         assert_eq!(
             harness,
-            local.join("gravecord-capture").join("storage.json")
+            local.join("shadowcord-capture").join("storage.json")
         );
         assert_ne!(owner, harness);
         assert!(
@@ -432,10 +485,10 @@ mod tests {
         if cfg!(feature = "capture") {
             assert!(is_capture_run());
             let path = path().expect("LOCALAPPDATA is set");
-            assert!(path.to_string_lossy().contains("gravecord-capture"));
+            assert!(path.to_string_lossy().contains("shadowcord-capture"));
         } else {
             assert!(
-                path().is_none_or(|path| !path.to_string_lossy().contains("gravecord-capture"))
+                path().is_none_or(|path| !path.to_string_lossy().contains("shadowcord-capture"))
                     || std::env::args().any(|arg| arg == "--capture")
             );
         }

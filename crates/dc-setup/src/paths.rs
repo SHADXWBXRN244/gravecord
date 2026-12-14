@@ -5,8 +5,8 @@ use std::path::{Component, Path, PathBuf};
 /// Name of the install record written next to the program: the files, shortcuts and registry key it created.
 pub const MANIFEST: &str = "install.manifest";
 pub const UNINSTALLER: &str = "uninstall.exe";
-pub const DEFAULT_KEY: &str = "gravecord";
-pub const DEFAULT_SHORTCUT: &str = "gravecord";
+pub const DEFAULT_KEY: &str = "shadowcord";
+pub const DEFAULT_SHORTCUT: &str = "Shadowcord";
 
 /// A payload path: relative, `/` separated, with only plain names in it.
 pub fn safe_relative(path: &str) -> Option<PathBuf> {
@@ -24,15 +24,15 @@ pub fn safe_relative(path: &str) -> Option<PathBuf> {
 }
 
 pub fn default_install_dir(local_app_data: &Path) -> PathBuf {
-    local_app_data.join("Programs").join("gravecord")
+    local_app_data.join("Programs").join("Shadowcord")
 }
 
-/// The folder the files actually go to. A folder picked by hand that already holds other things gets a `gravecord`
+/// The folder the files actually go to. A folder picked by hand that already holds other things gets a `Shadowcord`
 /// folder inside it, so choosing Documents never scatters the program there. `has_content` tells whether the folder
 /// exists with entries in it; `has_manifest` whether it is an earlier install of ours.
 pub fn resolve_install_dir(chosen: &Path, has_content: bool, has_manifest: bool) -> PathBuf {
     if has_content && !has_manifest {
-        chosen.join("gravecord")
+        chosen.join("Shadowcord")
     } else {
         chosen.to_owned()
     }
@@ -102,11 +102,11 @@ pub struct Protected {
 impl Protected {
     pub fn from_env() -> Self {
         let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
+        let data_dirs = var("LOCALAPPDATA")
+            .map(|dir| vec![dir.join("shadowcord"), dir.join("gravecord")])
+            .unwrap_or_default();
         Self {
-            data_dirs: var("LOCALAPPDATA")
-                .map(|dir| dir.join("gravecord"))
-                .into_iter()
-                .collect(),
+            data_dirs,
             profile: var("USERPROFILE"),
             system: ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)"]
                 .iter()
@@ -410,7 +410,7 @@ mod tests {
     fn default_location_is_under_programs() {
         assert_eq!(
             default_install_dir(Path::new(r"C:\Users\x\AppData\Local")),
-            PathBuf::from(r"C:\Users\x\AppData\Local\Programs\gravecord")
+            PathBuf::from(r"C:\Users\x\AppData\Local\Programs\Shadowcord")
         );
     }
 
@@ -419,7 +419,7 @@ mod tests {
         let docs = Path::new(r"C:\Users\x\Documents");
         assert_eq!(
             resolve_install_dir(docs, true, false),
-            docs.join("gravecord")
+            docs.join("Shadowcord")
         );
         assert_eq!(resolve_install_dir(docs, false, false), docs);
         assert_eq!(resolve_install_dir(docs, true, true), docs);
@@ -524,7 +524,7 @@ mod tests {
 
     #[test]
     fn test_names_are_plain() {
-        assert!(plain_name("gravecord-test"));
+        assert!(plain_name("shadowcord-test"));
         assert!(!plain_name("a\\b"));
         assert!(!plain_name(""));
     }
@@ -532,7 +532,10 @@ mod tests {
     #[cfg(windows)]
     fn protected() -> Protected {
         Protected {
-            data_dirs: vec![PathBuf::from(r"C:\Users\x\AppData\Local\gravecord")],
+            data_dirs: vec![
+                PathBuf::from(r"C:\Users\x\AppData\Local\shadowcord"),
+                PathBuf::from(r"C:\Users\x\AppData\Local\gravecord"),
+            ],
             profile: Some(PathBuf::from(r"C:\Users\x")),
             system: vec![PathBuf::from(r"C:\Windows")],
         }
@@ -544,8 +547,9 @@ mod tests {
     fn data_folder_profile_root_drives_and_system_folders_are_refused() {
         let protected = protected();
         for bad in [
+            r"C:\Users\x\AppData\Local\shadowcord",
             r"C:\Users\x\AppData\Local\gravecord",
-            r"c:/users/X/appdata/local/GRAVECORD/inner",
+            r"c:/users/X/appdata/local/SHADOWCORD/inner",
             r"C:\Users\x",
             r"c:\users\x\\",
             r"C:\Users",
@@ -553,7 +557,7 @@ mod tests {
             r"C:\",
             r"D:\",
             r"C:\Windows\System32",
-            r"C:\Program Files\gravecord",
+            r"C:\Program Files\Shadowcord",
         ] {
             assert!(
                 check_install_dir_against(Path::new(bad), &protected).is_err(),
@@ -561,9 +565,9 @@ mod tests {
             );
         }
         for good in [
-            r"C:\Users\x\Documents\gravecord",
-            r"C:\Users\x\AppData\Local\Programs\gravecord",
-            r"C:\Users\x\AppData\Local\gravecord2",
+            r"C:\Users\x\Documents\Shadowcord",
+            r"C:\Users\x\AppData\Local\Programs\Shadowcord",
+            r"C:\Users\x\AppData\Local\shadowcord2",
             r"D:\apps\ünï code",
         ] {
             assert!(
@@ -582,7 +586,7 @@ mod tests {
         let docs = base.join("Documents");
         std::fs::create_dir_all(&docs).unwrap();
         let protected = Protected {
-            data_dirs: vec![base.join("Local").join("gravecord")],
+            data_dirs: vec![base.join("Local").join("shadowcord")],
             profile: Some(base.clone()),
             system: vec![],
         };
@@ -592,21 +596,21 @@ mod tests {
             resolve_against(&base.join("Fresh"), &protected).unwrap(),
             base.join("Fresh")
         );
-        // Busy folder: gets a gravecord subfolder.
+        // Busy folder: gets a Shadowcord subfolder.
         std::fs::write(docs.join("report.txt"), "x").unwrap();
         assert_eq!(
             resolve_against(&docs, &protected).unwrap(),
-            docs.join("gravecord")
+            docs.join("Shadowcord")
         );
         // An earlier install of ours is reused.
         std::fs::write(docs.join(MANIFEST), "version 1\n").unwrap();
         assert_eq!(resolve_against(&docs, &protected).unwrap(), docs);
         // The folder holding the data folder resolves into the data folder and is refused; so is the profile root.
         let local = base.join("Local");
-        std::fs::create_dir_all(local.join("gravecord")).unwrap();
+        std::fs::create_dir_all(local.join("shadowcord")).unwrap();
         std::fs::write(local.join("other"), "x").unwrap();
         assert!(resolve_against(&local, &protected).is_err());
-        assert!(resolve_against(&local.join("gravecord"), &protected).is_err());
+        assert!(resolve_against(&local.join("shadowcord"), &protected).is_err());
         assert!(resolve_against(&base, &protected).is_err());
         let _ = std::fs::remove_dir_all(&base);
     }

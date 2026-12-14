@@ -2518,7 +2518,7 @@ const SYSTEM_GENERAL: &[Node] = system_general!(
         label: "Remember the window's size and position",
         badge: false,
         description: &[(
-            "Opens gravecord where you closed it. On Wayland your desktop chooses where windows go, so only the size and whether it was maximized come back.",
+            "Opens Shadowcord where you closed it. On Wayland your desktop chooses where windows go, so only the size and whether it was maximized come back.",
             false,
         )],
         on: true,
@@ -2528,7 +2528,7 @@ const SYSTEM_GENERAL: &[Node] = system_general!(
         label: "Use your desktop's title bar",
         badge: false,
         description: &[(
-            "Shows your desktop's title bar and window buttons above gravecord instead of its own.",
+            "Shows your desktop's title bar and window buttons above Shadowcord instead of its own.",
             false,
         )],
         on: false,

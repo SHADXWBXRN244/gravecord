@@ -576,7 +576,7 @@ impl Root {
         let local = themes::local_themes_snapshot();
         let dir_label = themes::themes_dir()
             .map(|p| p.display().to_string())
-            .unwrap_or_else(|| "%LOCALAPPDATA%\\gravecord\\themes".to_owned());
+            .unwrap_or_else(|| "%LOCALAPPDATA%\\shadowcord\\themes".to_owned());
 
         let actions = div()
             .flex()
@@ -1351,7 +1351,7 @@ impl Root {
                                     .text_size(px(10.))
                                     .font_weight(FontWeight(700.))
                                     .text_color(text_strong)
-                                    .child("Gravecord"),
+                                    .child("Shadowcord"),
                             )
                             .child(
                                 div()

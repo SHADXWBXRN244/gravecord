@@ -687,7 +687,7 @@ impl Root {
                                 .rounded(px(8.))
                                 .bg(color("--background-mod-normal"))
                                 .child(subtle(
-                                    "Plugins are turned off on the Gravecord page. Switches here are kept and apply once plugins are on.",
+                                    "Plugins are turned off on the Shadowcord page. Switches here are kept and apply once plugins are on.",
                                 ))
                                 .into_any_element(),
                         );
@@ -2239,7 +2239,7 @@ impl Root {
     fn save_backup(&mut self, cx: &mut Context<Self>) {
         let directory = crate::storage::home_dir().unwrap_or_default();
         let name = format!(
-            "gravecord-plugins-{}.json",
+            "shadowcord-plugins-{}.json",
             chrono::Local::now().format("%Y-%m-%d")
         );
         let body =

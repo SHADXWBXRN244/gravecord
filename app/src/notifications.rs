@@ -482,7 +482,7 @@ mod tests {
     use super::*;
     #[test]
     fn the_notifier_and_the_shortcut_use_the_same_pinned_identity() {
-        assert_eq!(APP_ID, "gravecord.desktop");
+        assert_eq!(APP_ID, "shadowcord.desktop");
     }
     #[test]
     fn sound_bursts_keep_one_leading_and_one_latest_trailing_sound() {

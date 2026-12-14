@@ -8,8 +8,8 @@ use super::CredentialError;
 use std::path::{Path, PathBuf};
 
 /// The attributes every entry carries, so a search never meets another program's items.
-const APPLICATION: &str = "gravecord";
-const LABEL: &str = "gravecord";
+const APPLICATION: &str = "shadowcord";
+const LABEL: &str = "shadowcord";
 
 fn attributes(target: &str) -> Vec<(&str, &str)> {
     vec![("application", APPLICATION), ("target", target)]
@@ -100,7 +100,7 @@ pub(super) mod file {
     const MAGIC: &[u8; 4] = b"GCV1";
     const NONCE: usize = 12;
 
-    /// `$XDG_DATA_HOME/gravecord/credentials`, else `~/.local/share/gravecord/credentials`.
+    /// `$XDG_DATA_HOME/shadowcord/credentials`, else `~/.local/share/shadowcord/credentials`.
     pub fn dir() -> Option<PathBuf> {
         let data = std::env::var_os("XDG_DATA_HOME")
             .filter(|dir| !dir.is_empty())
@@ -110,7 +110,7 @@ pub(super) mod file {
                     .filter(|dir| !dir.is_empty())
                     .map(|home| Path::new(&home).join(".local/share"))
             })?;
-        Some(data.join("gravecord").join("credentials"))
+        Some(data.join("shadowcord").join("credentials"))
     }
 
     fn path(dir: &Path, target: &str) -> PathBuf {

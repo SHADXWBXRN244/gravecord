@@ -9,7 +9,7 @@
 //! volume 0.4), and the Preview Sound links do not.
 //!
 //! The files are not bundled: each is fetched once from `https://discord.com/assets/<file>`, kept under
-//! `%LOCALAPPDATA%\gravecord\sounds` and decoded in memory. Capture runs play nothing and fetch nothing; they only keep a
+//! `%LOCALAPPDATA%\shadowcord\sounds` and decoded in memory. Capture runs play nothing and fetch nothing; they only keep a
 //! trace of what would have played, for the harness.
 
 mod table;

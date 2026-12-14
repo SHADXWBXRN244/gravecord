@@ -21,8 +21,8 @@ fn main() {
     std::fs::write(
         out.join("version.rc"),
         version_info::rc(&version_info::Binary {
-            description: "gravecord Setup",
-            internal_name: "gravecord-setup",
+            description: "Shadowcord Setup",
+            internal_name: "shadowcord-setup",
             version: &version,
         }),
     )

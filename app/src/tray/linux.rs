@@ -112,11 +112,11 @@ fn pixmaps(set: crate::branding::IconSet, icon: Icon) -> Vec<ksni::Icon> {
 
 impl ksni::Tray for Item {
     fn id(&self) -> String {
-        "gravecord".into()
+        "shadowcord".into()
     }
 
     fn title(&self) -> String {
-        "gravecord".into()
+        "Shadowcord".into()
     }
 
     fn category(&self) -> ksni::Category {
@@ -129,7 +129,7 @@ impl ksni::Tray for Item {
 
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
-            title: "gravecord".into(),
+            title: "Shadowcord".into(),
             ..Default::default()
         }
     }
@@ -141,7 +141,7 @@ impl ksni::Tray for Item {
     fn menu(&self) -> Vec<KsniItem<Self>> {
         let mut menu: Vec<KsniItem<Self>> = vec![
             StandardItem {
-                label: "Open gravecord".into(),
+                label: "Open Shadowcord".into(),
                 activate: Box::new(|item: &mut Self| item.send(Action::Show)),
                 ..Default::default()
             }
