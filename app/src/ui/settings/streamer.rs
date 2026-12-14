@@ -60,8 +60,21 @@ impl Root {
         notifications::switch_value("streaming_enable_streamer_mode", user).unwrap_or(false)
     }
 
+    pub(in crate::ui) fn streamer_auto_enabled(&self) -> bool {
+        let user = self.stores.current_user.as_ref().map(|user| user.id);
+        notifications::switch_value("streaming_auto_streamer_mode", user).unwrap_or(true)
+    }
+
     pub(in crate::ui) fn disable_streamer_mode(&mut self, cx: &mut gpui::Context<Self>) {
         let user = self.stores.current_user.as_ref().map(|user| user.id);
+        notifications::set_switch("streaming_enable_streamer_mode", false, user);
+        self.vv.notices.streamer_dismissed = false;
+        cx.notify();
+    }
+
+    pub(in crate::ui) fn disable_streamer_mode_forever(&mut self, cx: &mut gpui::Context<Self>) {
+        let user = self.stores.current_user.as_ref().map(|user| user.id);
+        notifications::set_switch("streaming_auto_streamer_mode", false, user);
         notifications::set_switch("streaming_enable_streamer_mode", false, user);
         self.vv.notices.streamer_dismissed = false;
         cx.notify();

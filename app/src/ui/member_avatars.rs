@@ -17,6 +17,7 @@ pub(super) enum Size {
     Small24,
     Member,
     Chat,
+    SettingsProfile,
     PanelTile,
     Profile,
     ModalCompact,
@@ -33,6 +34,7 @@ impl Size {
             Self::Small24 => (24., 8., 3., 0.),
             Self::Member => (32., 10., 3., 0.),
             Self::Chat => (40., 12., 4., 0.),
+            Self::SettingsProfile => (48., 12., 4., 2.),
             Self::PanelTile => (72., 16., 6., 4.),
             Self::Profile => (80., 16., 6., 4.),
             Self::ModalCompact => (96., 20., 8., 6.),
@@ -989,6 +991,9 @@ impl Root {
             members.push((me.id, self.equipped_decoration_in(me, None).cloned()));
             if self.status_popout.is_some() {
                 users.insert((me.id, Size::Profile));
+            }
+            if self.settings.is_some() {
+                users.insert((me.id, Size::SettingsProfile));
             }
             if let Some(open) = self.profile_editor.as_ref() {
                 for size in [
@@ -2422,6 +2427,7 @@ mod tests {
             Size::Small24,
             Size::Member,
             Size::Chat,
+            Size::SettingsProfile,
             Size::PanelTile,
             Size::Profile,
             Size::ModalCompact,

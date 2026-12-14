@@ -21871,8 +21871,9 @@ pub fn bind_focus(root: &gpui::Entity<Root>, window: &mut Window, cx: &mut App) 
             }
             this.schedule_inventory(cx);
             if active {
-                // Clear occlusion and restore priority class / EcoQoS synchronously before flushing
-                // held updates so the focus-restore frame never runs throttled on efficiency cores.
+                // Cancel any pending background-blur release timer and restore priority class / EcoQoS
+                // synchronously before flushing held updates so focus restore never stalls on efficiency cores.
+                memory_release::next_focus_gen();
                 let was_occluded = memory_release::on_window_focused(window);
                 this.update_power_mode(cx);
                 this.flush_held_updates(cx);
@@ -21886,20 +21887,39 @@ pub fn bind_focus(root: &gpui::Entity<Root>, window: &mut Window, cx: &mut App) 
                 this.kb_window_blur(cx);
                 this.release_push_to_talk_on_blur();
                 this.dismiss_transient_on_blur(cx);
-                // Once focus has settled: it may only have moved to another window of the client.
-                cx.defer_in(window, move |this, window, cx| {
-                    if memory_release::client_unfocused(cx) {
-                        let became_unoccluded =
-                            memory_release::on_window_unfocused(this.weak.clone(), window, cx);
-                        this.update_power_mode(cx);
-                        if became_unoccluded {
-                            cx.notify();
+                // Debounce background throttling/release so brief Alt-Tab or minimize/restore (< 5 s)
+                // never stalls the UI thread on power mode transitions or heap/image trimming.
+                let focus_gen = memory_release::next_focus_gen();
+                let weak = this.weak.clone();
+                let main_handle = window.window_handle();
+                cx.spawn(async move |_, cx| {
+                    cx.background_executor()
+                        .timer(memory_release::UNFOCUSED_RELEASE_DELAY)
+                        .await;
+                    let _ = cx.update(|cx| {
+                        if memory_release::focus_gen() != focus_gen
+                            || !memory_release::is_shown()
+                            || !memory_release::client_unfocused(cx)
+                        {
+                            return;
                         }
-                        this.release_memory(memory_release::Reason::Unfocused, cx);
-                    } else {
-                        this.update_power_mode(cx);
-                    }
-                });
+                        let became_unoccluded = main_handle
+                            .update(cx, |_, window, cx| {
+                                memory_release::on_window_unfocused(weak.clone(), window, cx)
+                            })
+                            .unwrap_or(false);
+                        if let Some(root) = weak.upgrade() {
+                            root.update(cx, |this, cx| {
+                                this.update_power_mode(cx);
+                                if became_unoccluded {
+                                    cx.notify();
+                                }
+                                this.release_memory(memory_release::Reason::Unfocused, cx);
+                            });
+                        }
+                    });
+                })
+                .detach();
             }
         })
         .detach();

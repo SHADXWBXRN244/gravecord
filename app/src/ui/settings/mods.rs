@@ -65,6 +65,21 @@ impl StatusFilter {
             Self::Equicord => "Show Equicord",
         }
     }
+
+    fn localized_label(self) -> &'static str {
+        if !plugins::i18n::is_ru() {
+            return self.label();
+        }
+        match self {
+            Self::All => "Показать все",
+            Self::Favorites => "Только избранные",
+            Self::Enabled => "Только включённые",
+            Self::Disabled => "Только выключенные",
+            Self::New => "Только новые",
+            Self::Vencord => "Только Vencord",
+            Self::Equicord => "Только Equicord",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -260,13 +275,14 @@ fn row(title: impl Into<SharedString>, description: &str, control: impl IntoElem
 }
 
 /// The settings that the plugin search matches: name (including compact/acronym), description, authors, tags, and
-/// setting labels, ignoring case.
+/// setting labels, ignoring case (both English and Russian).
 fn matches(def: &Def, query: &str) -> bool {
-    let query = query.trim().to_lowercase();
+    let query = plugins::i18n::normalize(query.trim());
     if query.is_empty() {
         return true;
     }
-    let found = |text: &str| text.to_lowercase().contains(&query);
+    let found = |text: &str| plugins::i18n::normalize(text).contains(&query);
+    let found_localized = |text: &str| found(text) || plugins::i18n::tr_ru(text).is_some_and(found);
     let compact: String = query.chars().filter(|c| !c.is_whitespace()).collect();
     let acronym: String = def
         .name
@@ -275,17 +291,17 @@ fn matches(def: &Def, query: &str) -> bool {
         .map(|c| c.to_ascii_lowercase())
         .collect();
     found(def.name)
-        || (!compact.is_empty() && def.name.to_lowercase().contains(&compact))
+        || (!compact.is_empty() && plugins::i18n::normalize(def.name).contains(&compact))
         || (!compact.is_empty() && acronym.contains(&compact))
-        || found(def.description)
+        || found_localized(def.description)
         || def.authors.iter().any(|author| found(author))
         || plugins::tags_for(def.id)
             .iter()
-            .any(|tag| found(tag.label()))
+            .any(|tag| found(tag.label()) || found(plugins::i18n::tag_ru(*tag)))
         || def
             .settings
             .iter()
-            .any(|setting| found(setting.label) || found(setting.description))
+            .any(|setting| found_localized(setting.label) || found_localized(setting.description))
 }
 
 fn filter_plugins(
@@ -319,6 +335,39 @@ fn filter_plugins(
 
 /// The report of an import, in words.
 fn report_lines(report: &Report) -> Vec<String> {
+    if plugins::i18n::is_ru() {
+        let mut lines = vec![format!(
+            "Импортировано плагинов: {} (включено: {}).",
+            report.ported.len(),
+            report.turned_on
+        )];
+        if !report.kept.is_empty() {
+            lines.push(format!(
+                "Включённые в копии плагины ({}), которых ещё нет в сборке, сохранены и применятся после их добавления.",
+                report.kept.len()
+            ));
+        }
+        if !report.invalid.is_empty() {
+            lines.push(format!(
+                "Настройки, неподдерживаемые этой версией (оставлены без изменений): {}.",
+                report.invalid.join(", ")
+            ));
+        }
+        if let Some(people) = report
+            .voice_totals
+            .as_ref()
+            .and_then(|totals| totals.as_object())
+        {
+            lines.push(format!(
+                "VoiceStats: сохранено время в голосе с {} пользователями.",
+                people.len()
+            ));
+        }
+        for skipped in &report.skipped {
+            lines.push(format!("Не импортировано: {skipped}."));
+        }
+        return lines;
+    }
     let mut lines = vec![format!(
         "Imported {} plugin{} ({} turned on).",
         report.ported.len(),
@@ -363,15 +412,41 @@ fn report_lines(report: &Report) -> Vec<String> {
 
 /// Reads a backup file and applies it.
 fn import_file(path: &std::path::Path) -> Result<Report, String> {
+    let ru = plugins::i18n::is_ru();
     let size = std::fs::metadata(path)
-        .map_err(|_| "The file could not be read.".to_owned())?
+        .map_err(|_| {
+            if ru {
+                "Не удалось прочитать файл."
+            } else {
+                "The file could not be read."
+            }
+            .to_owned()
+        })?
         .len();
     if size > MAX_BACKUP_BYTES {
-        return Err("The file is too large to be a plugin backup.".to_owned());
+        return Err(if ru {
+            "Файл слишком велик для резервной копии плагинов."
+        } else {
+            "The file is too large to be a plugin backup."
+        }
+        .to_owned());
     }
-    let bytes = std::fs::read(path).map_err(|_| "The file could not be read.".to_owned())?;
-    let value: serde_json::Value =
-        serde_json::from_slice(&bytes).map_err(|_| "The file is not JSON.".to_owned())?;
+    let bytes = std::fs::read(path).map_err(|_| {
+        if ru {
+            "Не удалось прочитать файл."
+        } else {
+            "The file could not be read."
+        }
+        .to_owned()
+    })?;
+    let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| {
+        if ru {
+            "Файл не является корректным JSON."
+        } else {
+            "The file is not JSON."
+        }
+        .to_owned()
+    })?;
     let mut outcome = Err(String::new());
     plugins::update(|state| {
         outcome = plugins::import(state, &value).map_err(|error| error.to_string());
@@ -392,7 +467,11 @@ impl Root {
             let editor = cx.new(|cx| {
                 let mut editor = crate::editor::Editor::new(super::search::field_style(), cx);
                 editor.set_single_line(true);
-                editor.set_placeholder_message("Search plugins");
+                editor.set_placeholder_message(if plugins::i18n::is_ru() {
+                    "Поиск плагинов"
+                } else {
+                    "Search plugins"
+                });
                 editor
             });
             self.settings_extra.mods.search_sub = Some(
@@ -406,7 +485,11 @@ impl Root {
             let tag_editor = cx.new(|cx| {
                 let mut editor = crate::editor::Editor::new(super::search::field_style(), cx);
                 editor.set_single_line(true);
-                editor.set_placeholder_message("Filter by Tags");
+                editor.set_placeholder_message(if plugins::i18n::is_ru() {
+                    "Фильтр по тегам"
+                } else {
+                    "Filter by Tags"
+                });
                 editor
             });
             self.settings_extra.mods.tag_search_sub = Some(cx.subscribe(
@@ -435,7 +518,7 @@ impl Root {
             .mods
             .search
             .as_ref()
-            .map(|editor| editor.read(cx).text().trim().to_lowercase())
+            .map(|editor| plugins::i18n::normalize(editor.read(cx).text().trim()))
             .unwrap_or_default()
     }
 
@@ -444,7 +527,7 @@ impl Root {
             .mods
             .tag_search
             .as_ref()
-            .map(|editor| editor.read(cx).text().trim().to_lowercase())
+            .map(|editor| plugins::i18n::normalize(editor.read(cx).text().trim()))
             .unwrap_or_default()
     }
 
@@ -478,40 +561,62 @@ impl Root {
             cx,
         )
         .into_any_element();
+        let ru = plugins::i18n::is_ru();
         let mut overview = vec![
             row(
-                "Enable plugins",
-                "Off turns every plugin off at once. Each plugin keeps its own switch for when this is on again.",
+                if ru { "Включить плагины" } else { "Enable plugins" },
+                if ru {
+                    "Выключение отключает все плагины сразу. Переключатель каждого плагина сохраняется до следующего включения."
+                } else {
+                    "Off turns every plugin off at once. Each plugin keeps its own switch for when this is on again."
+                },
                 master,
             ),
             row(
-                format!(
-                    "{} of {} plugins on",
-                    state.enabled_count(),
-                    plugins::DEFS.len()
-                ),
+                if ru {
+                    format!("Включено плагинов: {} из {}", state.enabled_count(), plugins::DEFS.len())
+                } else {
+                    format!("{} of {} plugins on", state.enabled_count(), plugins::DEFS.len())
+                },
                 if state.master {
-                    "Turn plugins on and change their settings on the Plugins page."
+                    if ru {
+                        "Включайте плагины и меняйте их настройки на странице «Плагины»."
+                    } else {
+                        "Turn plugins on and change their settings on the Plugins page."
+                    }
+                } else if ru {
+                    "Плагины выключены: ни один из них не работает, пока не включён этот переключатель."
                 } else {
                     "Plugins are off: none of them acts until this switch is on."
                 },
-                pressable("mods-open-plugins", "Plugins", ButtonKind::Secondary).on_click(
-                    cx.listener(|this, _, _, cx| {
-                        this.settings_nav_clicked(super::Page::Plugins, "plugins");
-                        cx.notify();
-                    }),
-                ),
+                pressable(
+                    "mods-open-plugins",
+                    if ru { "Плагины" } else { "Plugins" },
+                    ButtonKind::Secondary,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.settings_nav_clicked(super::Page::Plugins, "plugins");
+                    cx.notify();
+                })),
             ),
         ];
         if kept > 0 {
             overview.push(row(
-                format!("{kept} imported plugins are not built in yet"),
-                "They were on in the imported backup. Their settings are kept and apply once they are built in.",
+                if ru {
+                    format!("Импортированные плагины ({kept}) ещё не встроены")
+                } else {
+                    format!("{kept} imported plugins are not built in yet")
+                },
+                if ru {
+                    "Они были включены в импортированной резервной копии. Их настройки сохранены и применятся, когда эти плагины появятся в сборке."
+                } else {
+                    "They were on in the imported backup. Their settings are kept and apply once they are built in."
+                },
                 div(),
             ));
         }
         vec![
-            heading("Plugins"),
+            heading(if ru { "Плагины" } else { "Plugins" }),
             div()
                 .flex()
                 .flex_col()
@@ -519,11 +624,13 @@ impl Root {
                 .children(overview)
                 .into_any_element(),
             divider(),
-            heading("Updates"),
-            subtle(
+            heading(if ru { "Обновления" } else { "Updates" }),
+            subtle(if ru {
+                "Плагины встроены в приложение нативно и не используют веб-патчи, поэтому обновления Discord не ломают их, а обновляются они вместе с самим приложением."
+            } else {
                 "Plugins are part of the app: they are rewritten natively, not patched in, so a Discord update does not break \
-                 them, and they update with the app itself. There is no separate plugin updater.",
-            )
+                 them, and they update with the app itself. There is no separate plugin updater."
+            })
             .into_any_element(),
         ]
     }
@@ -686,9 +793,11 @@ impl Root {
                                 .p(px(12.))
                                 .rounded(px(8.))
                                 .bg(color("--background-mod-normal"))
-                                .child(subtle(
-                                    "Plugins are turned off on the Shadowcord page. Switches here are kept and apply once plugins are on.",
-                                ))
+                                .child(subtle(if plugins::i18n::is_ru() {
+                                    "Плагины отключены на странице Shadowcord. Переключатели здесь сохраняются и применятся после включения плагинов."
+                                } else {
+                                    "Plugins are turned off on the Shadowcord page. Switches here are kept and apply once plugins are on."
+                                }))
                                 .into_any_element(),
                         );
                     }
@@ -746,7 +855,7 @@ impl Root {
                     let tags_open =
                         this.settings_extra.mods.open_filter == Some(FilterDropdown::Tags);
                     let status_trigger = render::select_field_open(
-                        this.settings_extra.mods.status.label(),
+                        this.settings_extra.mods.status.localized_label(),
                         None,
                         status_open,
                     )
@@ -927,7 +1036,7 @@ impl Root {
                                         .gap(px(4.))
                                         .text_size(px(12.))
                                         .text_color(color("--text-strong"))
-                                        .child(tag.label())
+                                        .child(tag.localized_label())
                                         .child(mask_icon("settings_close", 10., "--text-muted"))
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.toggle_plugin_tag(tag, cx);
@@ -946,7 +1055,7 @@ impl Root {
                                             .text_size(px(12.))
                                             .text_color(color("--text-muted"))
                                             .hover(|s| s.text_color(color("--text-strong")))
-                                            .child("Clear")
+                                            .child(if plugins::i18n::is_ru() { "Сбросить" } else { "Clear" })
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.settings_extra.mods.selected_tags.clear();
                                                 cx.notify();
@@ -969,7 +1078,11 @@ impl Root {
                     centered(
                         div()
                             .pb(px(65.))
-                            .child(subtle("No plugins meet the search criteria."))
+                            .child(subtle(if plugins::i18n::is_ru() {
+                            "Плагины по вашему запросу не найдены."
+                        } else {
+                            "No plugins meet the search criteria."
+                        }))
                             .into_any_element(),
                     )
                 } else if let Some(&def) = this.settings_extra.mods.cached_shown.get(index - 1) {
@@ -1050,7 +1163,7 @@ impl Root {
                                     .text_size(px(15.))
                                     .line_height(px(20.))
                                     .text_color(color("--text-strong"))
-                                    .child(option.label()),
+                                    .child(option.localized_label()),
                             )
                             .when(chosen, |row| {
                                 row.child(mask_icon("select_check", 18., "--text-strong"))
@@ -1071,7 +1184,10 @@ impl Root {
                     .iter()
                     .copied()
                     .filter(|tag| {
-                        tag_query.is_empty() || tag.label().to_lowercase().contains(tag_query)
+                        tag_query.is_empty()
+                            || plugins::i18n::normalize(tag.label()).contains(tag_query)
+                            || plugins::i18n::normalize(plugins::i18n::tag_ru(*tag))
+                                .contains(tag_query)
                     })
                     .collect();
                 if matched_tags.is_empty() {
@@ -1082,7 +1198,11 @@ impl Root {
                         .items_center()
                         .text_size(px(14.))
                         .text_color(color("--text-muted"))
-                        .child("No tags match.")
+                        .child(if plugins::i18n::is_ru() {
+                            "Теги не найдены."
+                        } else {
+                            "No tags match."
+                        })
                         .into_any_element()
                 } else {
                     let rows: Vec<AnyElement> = matched_tags
@@ -1108,7 +1228,7 @@ impl Root {
                                         .text_size(px(15.))
                                         .line_height(px(20.))
                                         .text_color(color("--text-strong"))
-                                        .child(tag.label()),
+                                        .child(tag.localized_label()),
                                 )
                                 .child(
                                     div()
@@ -1228,11 +1348,14 @@ impl Root {
         let open = self.settings_extra.mods.expanded.contains(id);
         let enabled = state.enabled(id);
         let favorited = state.favorite(id);
+        let ru = plugins::i18n::is_ru();
         let favorite = self.with_tip(
             format!("plugin-fav-tip-{id}"),
             super::super::tooltip::Tip::text(
                 if favorited {
-                    "Remove Favorite"
+                    if ru { "Убрать из избранного" } else { "Remove Favorite" }
+                } else if ru {
+                    "В избранное"
                 } else {
                     "Favorite"
                 },
@@ -1345,17 +1468,21 @@ impl Root {
                                         .text_size(px(10.))
                                         .font_weight(FontWeight(700.))
                                         .text_color(color("--white"))
-                                        .child("NEW"),
+                                        .child(if ru { "НОВОЕ" } else { "NEW" }),
                                 )
                             }),
                     )
-                    .child(subtle(def.description))
+                    .child(subtle(plugins::i18n::tr(def.description)))
                     .child(
                         div()
                             .text_size(px(12.))
                             .line_height(px(16.))
                             .text_color(color("--text-muted"))
-                            .child(format!("Based on {}'s {}", def.origin.name(), def.source)),
+                            .child(if ru {
+                                format!("На основе {}: {}", def.origin.name(), def.source)
+                            } else {
+                                format!("Based on {}'s {}", def.origin.name(), def.source)
+                            }),
                     )
                     // Vencord's plugin modal names the original's authors; here they follow its source.
                     .child(
@@ -1363,7 +1490,11 @@ impl Root {
                             .text_size(px(12.))
                             .line_height(px(16.))
                             .text_color(color("--text-muted"))
-                            .child(format!("By {}", def.authors.join(", "))),
+                            .child(if ru {
+                                format!("Автор: {}", def.authors.join(", "))
+                            } else {
+                                format!("By {}", def.authors.join(", "))
+                            }),
                     ),
             )
             .child(favorite)
@@ -1416,9 +1547,9 @@ impl Root {
         let key = setting.key;
         let (label_text, desc_text) = if id == "Questify" {
             crate::plugins::questify::localized_setting_copy(key)
-                .unwrap_or((setting.label, setting.description))
+                .unwrap_or_else(|| (plugins::i18n::tr(setting.label), plugins::i18n::tr(setting.description)))
         } else {
-            (setting.label, setting.description)
+            (plugins::i18n::tr(setting.label), plugins::i18n::tr(setting.description))
         };
         let value = state.value(id, key);
         // A setting with nothing to act on yet says so under itself (`IDLE_SETTINGS`).
@@ -1430,7 +1561,11 @@ impl Root {
                     .text_size(px(12.))
                     .line_height(px(16.))
                     .text_color(color("--text-feedback-warning"))
-                    .child(format!("Nothing to act on here yet: {why}."))
+                    .child(if plugins::i18n::is_ru() {
+                        format!("Пока не влияет на работу: {why}.")
+                    } else {
+                        format!("Nothing to act on here yet: {why}.")
+                    })
             });
         let control = match &setting.kind {
             Kind::Switch { .. } => row(
@@ -1714,7 +1849,7 @@ impl Root {
                                     .text_size(px(16.))
                                     .line_height(px(20.))
                                     .text_color(color("--text-default"))
-                                    .child(*name),
+                                    .child(plugins::i18n::tr(name)),
                             )
                     }),
                 ))
@@ -1950,7 +2085,7 @@ impl Root {
                                             .line_height(px(16.))
                                             .font_weight(FontWeight(600.))
                                             .text_color(color("--text-default"))
-                                            .child(field.label),
+                                            .child(plugins::i18n::tr(field.label)),
                                     )
                                 })
                                 .child(
@@ -1987,7 +2122,7 @@ impl Root {
                                             .line_height(px(16.))
                                             .font_weight(FontWeight(600.))
                                             .text_color(color("--text-default"))
-                                            .child(field.label),
+                                            .child(plugins::i18n::tr(field.label)),
                                     )
                                 })
                                 .child(div().flex().flex_col().gap(px(4.)).children(
@@ -2034,7 +2169,7 @@ impl Root {
                                                     .text_size(px(14.))
                                                     .line_height(px(18.))
                                                     .text_color(color("--text-default"))
-                                                    .child(*opt_name),
+                                                    .child(plugins::i18n::tr(opt_name)),
                                             )
                                     }),
                                 )),
@@ -2045,8 +2180,8 @@ impl Root {
                         let stored_for_switch = stored_rows.clone();
                         let field_key = field.key;
                         card = card.child(row(
-                            field.label,
-                            field.description,
+                            plugins::i18n::tr(field.label),
+                            plugins::i18n::tr(field.description),
                             render::plugin_switch(
                                 SharedString::from(format!(
                                     "plugin-list-switch-{id}-{key}-{row_index}-{field_key}"
@@ -2110,7 +2245,7 @@ impl Root {
             let mut editor = crate::editor::Editor::new(super::search::field_style(), cx);
             editor.set_single_line(true);
             if !placeholder.is_empty() {
-                editor.set_placeholder_message(placeholder);
+                editor.set_placeholder_message(plugins::i18n::tr(placeholder));
             }
             editor.set_text(initial);
             editor
@@ -2159,14 +2294,23 @@ impl Root {
                 Err(error) => vec![error.clone()],
             });
         let failed = matches!(self.settings_extra.mods.outcome, Some(Err(_)));
+        let ru = plugins::i18n::is_ru();
         vec![
-            heading("Import"),
+            heading(if ru { "Импорт" } else { "Import" }),
             row(
-                "Import a backup",
-                "An Equicord or Vencord backup (their Backup & Restore page, Export Settings), or a file exported here. \
-                 Only plugin settings are read; plugins it does not name keep their settings.",
-                pressable("mods-import", "Import", ButtonKind::Primary)
-                    .on_click(cx.listener(|this, _, _, cx| this.pick_backup(cx))),
+                if ru { "Импорт резервной копии" } else { "Import a backup" },
+                if ru {
+                    "Резервная копия Equicord или Vencord (страница Backup & Restore, Export Settings) либо файл, сохранённый здесь. Читаются только настройки плагинов; неуказанные плагины сохраняют свои настройки."
+                } else {
+                    "An Equicord or Vencord backup (their Backup & Restore page, Export Settings), or a file exported here. \
+                     Only plugin settings are read; plugins it does not name keep their settings."
+                },
+                pressable(
+                    "mods-import",
+                    if ru { "Импортировать" } else { "Import" },
+                    ButtonKind::Primary,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.pick_backup(cx))),
             ),
             div()
                 .when_some(outcome, |this, lines| {
@@ -2191,16 +2335,28 @@ impl Root {
                 })
                 .into_any_element(),
             divider(),
-            heading("Export"),
+            heading(if ru { "Экспорт" } else { "Export" }),
             row(
-                "Export plugin settings",
-                "Saves which plugins are on and their settings to a file that can be imported here again.",
-                pressable("mods-export", "Export", ButtonKind::Secondary)
-                    .on_click(cx.listener(|this, _, _, cx| this.save_backup(cx))),
+                if ru { "Экспорт настроек плагинов" } else { "Export plugin settings" },
+                if ru {
+                    "Сохраняет список включённых плагинов и их настройки в файл для повторного импорта."
+                } else {
+                    "Saves which plugins are on and their settings to a file that can be imported here again."
+                },
+                pressable(
+                    "mods-export",
+                    if ru { "Экспортировать" } else { "Export" },
+                    ButtonKind::Secondary,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.save_backup(cx))),
             ),
             div()
                 .when_some(self.settings_extra.mods.exported.clone(), |this, path| {
-                    this.mt(px(16.)).child(subtle(format!("Saved to {path}")))
+                    this.mt(px(16.)).child(subtle(if ru {
+                        format!("Сохранено в {path}")
+                    } else {
+                        format!("Saved to {path}")
+                    }))
                 })
                 .into_any_element(),
         ]
@@ -2263,7 +2419,14 @@ impl Root {
                 if saved {
                     this.settings_extra.mods.exported = Some(path.display().to_string());
                 } else {
-                    this.show_app_toast("The file could not be saved.", cx);
+                    this.show_app_toast(
+                        if plugins::i18n::is_ru() {
+                            "Не удалось сохранить файл."
+                        } else {
+                            "The file could not be saved."
+                        },
+                        cx,
+                    );
                 }
                 cx.notify();
             });
@@ -2520,7 +2683,7 @@ fn list_row_title(
             && let ListFieldKind::Select { options, .. } = field.kind
             && let Some((label, _)) = options.iter().find(|(_, lit)| lit.matches(key_val))
         {
-            return (*label).to_owned();
+            return plugins::i18n::tr(label).to_owned();
         }
         if let Some(text) = key_val.as_str()
             && !text.is_empty()
@@ -2534,9 +2697,18 @@ fn list_row_title(
         return name.to_owned();
     }
     if is_trailing_empty {
-        return "New row".to_owned();
+        return if plugins::i18n::is_ru() {
+            "Новая строка"
+        } else {
+            "New row"
+        }
+        .to_owned();
     }
-    format!("Row {}", row_index + 1)
+    if plugins::i18n::is_ru() {
+        format!("Строка {}", row_index + 1)
+    } else {
+        format!("Row {}", row_index + 1)
+    }
 }
 
 #[cfg(test)]
@@ -2596,8 +2768,10 @@ mod tests {
         assert!(matches(def, "messageclick"));
         assert!(matches(def, "mca"));
         assert!(matches(def, "double-click"));
+        assert!(matches(def, "двойном"));
         assert!(matches(def, "direct messages"));
         assert!(matches(def, "chat"));
+        assert!(matches(def, "чат"));
         assert!(!matches(def, "tracking"));
 
         let bf = plugins::def("BetterFolders").unwrap();

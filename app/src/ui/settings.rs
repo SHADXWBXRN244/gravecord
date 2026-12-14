@@ -78,7 +78,7 @@ use dc_proto::pin;
 use gpui::{
     AnyElement, AnyView, Bounds, Context, ElementId, Entity, EntityId, FontWeight, HighlightStyle,
     IntoElement, Pixels, ScrollHandle, SharedString, StyleRefinement, StyledText, Subscription,
-    WeakEntity, Window, canvas, deferred, div, img, point, prelude::*, px, svg,
+    WeakEntity, Window, canvas, deferred, div, point, prelude::*, px, svg,
 };
 pub(super) use model::Choice;
 use model::{ButtonKind, Runs};
@@ -610,7 +610,13 @@ fn anchors_of(entry: &Entry) -> Vec<Anchor> {
 
 /// Lines a subnav label takes in its 184px column, wrapping between words.
 fn wrapped_lines(window: &mut Window, label: &str, badge: bool) -> usize {
-    let column = if badge { 184. - 8. - 41.6 } else { 184. };
+    let badge_width =
+        f32::from(render::measure_text(window, dc_intl::tr("NEW"), 12., 600.)) + 16.;
+    let column = if badge {
+        (184. - 8. - badge_width).max(40.)
+    } else {
+        184.
+    };
     let space = f32::from(render::measure_text(window, " ", 16., 400.));
     let mut lines = 1;
     let mut used = 0.;
@@ -1230,6 +1236,9 @@ impl Root {
         if let Some(user) = self.stores.current_user.clone() {
             let (key, url) = avatar_source(&user);
             self.request_image(key, url);
+            if let Some(deco) = user.avatar_decoration.as_deref() {
+                let _ = self.decoration_static_image_sync(deco, 96);
+            }
         }
         // The Language select's flags (module 172471).
         for (key, url) in languages::flag_requests() {
@@ -1798,7 +1807,6 @@ impl Root {
 
     fn settings_profile(&self, cx: &mut Context<Self>) -> AnyElement {
         let user = self.stores.current_user.clone().unwrap_or_default();
-        let avatar = self.images.get(&avatar_source(&user).0).cloned();
         // The whole card is the sidebar item (`item_xyJHva`, `role="link"`, 220x64 in account-darker-cozy) that holds
         // `profileCustomizationTab_iVwosX` (module 158935, `_k`): a press anywhere on it, the avatar included, opens
         // the profile editor. It is hoisted above the list, so it is a tab stop of its own, not one of the list's.
@@ -1813,6 +1821,7 @@ impl Root {
             false,
         )
         .group("settings-edit-profiles")
+        .on_hover(self.avatar_hover("settings-profile-avatar".to_owned(), cx))
         .relative()
         .h(px(64.))
         .p(px(8.))
@@ -1833,11 +1842,29 @@ impl Root {
         .when(focused, |this| this.child(super::keyboard::hollow_ring(8.)))
         .child(
             div()
+                .relative()
                 .size(px(48.))
                 .flex_none()
-                .rounded_full()
-                .overflow_hidden()
-                .children(avatar.map(|image| img(image).size(px(48.)).rounded_full())),
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(self.decorated_avatar_custom(
+                    &user,
+                    super::member_avatars::AvatarOptions {
+                        guild: None,
+                        status: super::member_avatars::HIDDEN_STATUS,
+                        size: super::member_avatars::Size::SettingsProfile,
+                        probe: false,
+                        hovered: self.avatar_hovered("settings-profile-avatar"),
+                        only_animate_decoration_on_hover: true,
+                        typing: false,
+                        avatar_override: None,
+                        decoration_override: None,
+                        speaking_ring: None,
+                        tile_scope: "settings-profile",
+                    },
+                    cx,
+                )),
         )
         .child(
             div()

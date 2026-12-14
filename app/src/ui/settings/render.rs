@@ -1353,7 +1353,7 @@ impl Root {
                             .line_height(px(20.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child(legend)
+                            .child(dc_intl::tr(legend))
                     }))
                     .child(
                         div()
@@ -1369,7 +1369,7 @@ impl Root {
                                     .line_height(px(20.))
                                     .font_weight(FontWeight(600.))
                                     .text_color(color("--text-muted"))
-                                    .child(group)
+                                    .child(dc_intl::tr(group))
                             }))
                             .children(rows),
                     )

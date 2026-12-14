@@ -171,6 +171,11 @@ const BACKGROUND_DISK_ENCODED_BUDGET: usize = 2 * 1024 * 1024;
 /// Quick minimize/restore cycles cancel this cleanly; sustained hides still release GPU memory.
 pub(super) const HIDDEN_DETACH_AFTER: Duration = Duration::from_secs(45);
 
+/// Grace delay before applying power throttling and background cache trimming on minimize or blur,
+/// so brief (< 5 s) minimize/restore or Alt-Tab cycles stay instant and never stall the UI thread.
+const HIDDEN_RELEASE_DELAY: Duration = Duration::from_secs(5);
+pub(crate) const UNFOCUSED_RELEASE_DELAY: Duration = Duration::from_secs(5);
+
 /// A window still hidden this long after it was hidden is released again (`HiddenAgain`), its stores with it.
 const HIDDEN_PURGE_AFTER: Duration = Duration::from_secs(300);
 /// Shorter delay before `HiddenAgain` while a detected game is running (`30 s`).
@@ -255,6 +260,22 @@ thread_local! {
     static HIDDEN_AT: Cell<Option<Instant>> = const { Cell::new(None) };
     /// Latest `HIDES` generation for which `HiddenAgain` already executed, preventing duplicate purges.
     static PURGED_HIDE: Cell<u64> = const { Cell::new(0) };
+    /// Generation counter incremented on every main-window focus/blur transition to cancel short blur timers.
+    static FOCUSES: Cell<u64> = const { Cell::new(0) };
+}
+
+pub(crate) fn is_shown() -> bool {
+    SHOWN.get()
+}
+
+pub(crate) fn next_focus_gen() -> u64 {
+    let next = FOCUSES.get().wrapping_add(1);
+    FOCUSES.set(next);
+    next
+}
+
+pub(crate) fn focus_gen() -> u64 {
+    FOCUSES.get()
 }
 
 /// Pure geometry check: whether non-empty `cover` (`[left, top, right, bottom]`) completely covers non-empty `mine`.
@@ -701,6 +722,24 @@ fn schedule_hidden_purge(weak: WeakEntity<Root>, hide: u64, delay: Duration, cx:
     .detach();
 }
 
+fn schedule_hidden_release(weak: WeakEntity<Root>, hide: u64, delay: Duration, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(delay).await;
+        cx.update(|cx| {
+            if HIDES.get() != hide || SHOWN.get() {
+                return;
+            }
+            if let Some(root) = weak.upgrade() {
+                root.update(cx, |root, cx| {
+                    root.update_power_mode(cx);
+                    root.release_memory(Hidden, cx);
+                });
+            }
+        });
+    })
+    .detach();
+}
+
 fn detach_hidden_swap_chains(cx: &mut App) {
     // Spawn onto the next foreground turn so no window is mid-`update_window_erased`.
     cx.spawn(async move |cx| {
@@ -802,7 +841,9 @@ pub(crate) fn watch_window(root: &Entity<Root>, window: &mut Window) {
                 on_window_focused(window)
             };
             root.update(cx, |root, cx| {
-                root.update_power_mode(cx);
+                if visible {
+                    root.update_power_mode(cx);
+                }
                 if should_notify_on_visibility(was_shown, visibility) || became_unoccluded {
                     cx.notify();
                 }
@@ -812,10 +853,8 @@ pub(crate) fn watch_window(root: &Entity<Root>, window: &mut Window) {
                 return;
             }
             HIDDEN_AT.set(Some(Instant::now()));
-            let game_running = root.update(cx, |root, cx| {
-                root.release_memory(Hidden, cx);
-                root.game_mode_active()
-            });
+            let game_running = root.read(cx).game_mode_active();
+            schedule_hidden_release(root.downgrade(), hide, HIDDEN_RELEASE_DELAY, cx);
             schedule_hidden_purge(
                 root.downgrade(),
                 hide,
@@ -1004,7 +1043,7 @@ impl Root {
                 }
             }
         }
-        let redraw = redraws(reason);
+        let redraw = redraws(reason) && SHOWN.get();
         let trim_now = trims_gpui_immediately(reason);
         let detach_now = reason == HiddenAgain;
         let schedule_hidden_detach = reason == Hidden;

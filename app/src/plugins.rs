@@ -27,6 +27,7 @@ mod experiments_table;
 pub(crate) mod fake_nitro;
 pub(crate) mod gif_maker;
 pub(crate) mod gif_provider;
+pub(crate) mod i18n;
 pub(crate) mod image_filename;
 pub(crate) mod instant_screenshare;
 pub(crate) mod keep_current_channel;

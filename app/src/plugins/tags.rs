@@ -76,6 +76,14 @@ impl PluginTag {
             PluginTag::Voice => "Voice",
         }
     }
+
+    pub(crate) fn localized_label(self) -> &'static str {
+        if super::i18n::is_ru() {
+            super::i18n::tag_ru(self)
+        } else {
+            self.label()
+        }
+    }
 }
 
 /// Returns the static tag slice for a registered plugin id.

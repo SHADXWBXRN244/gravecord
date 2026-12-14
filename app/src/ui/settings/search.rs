@@ -11,6 +11,10 @@ use super::model::Node;
 use super::pages;
 use super::search_terms::TERMS;
 
+fn normalize(text: &str) -> String {
+    text.to_lowercase().replace('ё', "е")
+}
+
 /// Module 91871: every character of `query` appears in `text` in order.
 pub(super) fn fuzzy(query: &str, text: &str) -> bool {
     let mut rest = text.chars();
@@ -19,10 +23,18 @@ pub(super) fn fuzzy(query: &str, text: &str) -> bool {
         .all(|wanted| rest.any(|found| found == wanted))
 }
 
+fn matches_localized(query: &str, title: &str) -> bool {
+    if fuzzy(query, &normalize(title)) {
+        return true;
+    }
+    let translated = dc_intl::tr(title);
+    translated != title && fuzzy(query, &normalize(&translated))
+}
+
 fn matches_any(query: &str, titles: &[&str]) -> bool {
     titles
         .iter()
-        .any(|title| fuzzy(query, &title.to_lowercase()))
+        .any(|title| matches_localized(query, title))
 }
 
 /// The captured Account page is drawn by hand, so its titles are listed here (`account_page`, `account_panels`).
@@ -88,7 +100,7 @@ fn node_matches(node: &Node, query: &str) -> bool {
 
 /// Whether the sidebar item of `page`, titled `label`, survives a search for `query`.
 pub(super) fn page_matches(page: Page, label: &str, query: &str) -> bool {
-    if query.is_empty() || fuzzy(query, &label.to_lowercase()) {
+    if query.is_empty() || matches_localized(query, label) {
         return true;
     }
     if page == Page::Account {
@@ -105,6 +117,7 @@ pub(super) fn page_matches(page: Page, label: &str, query: &str) -> bool {
                 "Vencord",
                 "ClearVision",
                 "Темы",
+                "Оформление",
             ],
         );
     }
@@ -121,8 +134,27 @@ pub(super) fn page_matches(page: Page, label: &str, query: &str) -> bool {
                 "Fallback",
                 "Network",
                 "Прокси",
+                "Сеть",
             ],
         );
+    }
+    if page == Page::Plugins {
+        return matches_any(query, &["Plugins", "Плагины", "Моды"]);
+    }
+    if page == Page::Mods {
+        return matches_any(query, &["Shadowcord", "Шедоукорд", "Настройки", "Моды"]);
+    }
+    if page == Page::Backup {
+        return matches_any(
+            query,
+            &["Backup & Restore", "Резервное копирование", "Восстановление", "Бэкап"],
+        );
+    }
+    if page == Page::Updates {
+        return matches_any(query, &["Updates", "Обновления", "Обновление"]);
+    }
+    if page == Page::ReportBug {
+        return matches_any(query, &["Report a Bug", "Сообщить об ошибке", "Баг"]);
     }
     pages::nodes(page)
         .iter()
@@ -146,7 +178,7 @@ impl crate::ui::Root {
         let editor = cx.new(|cx| {
             let mut editor = crate::editor::Editor::new(field_style(), cx);
             editor.set_single_line(true);
-            editor.set_placeholder_message("Search");
+            editor.set_placeholder_message(dc_intl::tr("Search"));
             editor
         });
         self.settings_extra.search_sub = Some(
@@ -157,12 +189,12 @@ impl crate::ui::Root {
         self.settings_extra.search = Some(editor);
     }
 
-    /// The query as the bundle matches it: the typed text, lower-cased (`E`, module 122088).
+    /// The query as the bundle matches it: the typed text, normalized (`E`, module 122088).
     pub(super) fn settings_query(&self, cx: &gpui::App) -> String {
         self.settings_extra
             .search
             .as_ref()
-            .map(|editor| editor.read(cx).text().to_lowercase())
+            .map(|editor| normalize(&editor.read(cx).text()))
             .unwrap_or_default()
     }
 
@@ -221,5 +253,18 @@ mod tests {
             .flat_map(|(_, entries)| entries.iter())
             .any(|entry| page_matches(entry.page, entry.label, "zzzz"));
         assert!(!any);
+    }
+
+    #[test]
+    fn russian_normalization_and_custom_pages_match() {
+        let q = normalize("ЁжИк");
+        assert_eq!(q, "ежик");
+        assert!(fuzzy(&q, &normalize("ЕЖИК В ТУМАНЕ")));
+        assert!(matches_localized(&normalize("acc"), "Account"));
+        assert!(page_matches(Page::Proxy, "Proxy", &normalize("прокси")));
+        assert!(page_matches(Page::Themes, "Themes", &normalize("темы")));
+        assert!(page_matches(Page::Plugins, "Plugins", &normalize("плаг")));
+        assert!(page_matches(Page::Updates, "Updates", &normalize("обнов")));
+        assert!(page_matches(Page::Backup, "Backup & Restore", &normalize("бэкап")));
     }
 }

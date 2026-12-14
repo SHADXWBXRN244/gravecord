@@ -620,6 +620,32 @@ impl Root {
                     }))
                     .child(dc_intl::t("R9GHya")),
             )
+            .when(self.streamer_auto_enabled(), |this| {
+                let label = if dc_intl::locale().starts_with("ru") {
+                    "Не включать при OBS"
+                } else {
+                    "Don't auto-enable"
+                };
+                this.child(
+                    div()
+                        .id("streamer-mode-disable-auto")
+                        .ml(px(8.))
+                        .h(px(24.))
+                        .px(px(10.))
+                        .flex()
+                        .items_center()
+                        .border_1()
+                        .border_color(color("--white"))
+                        .rounded(px(3.))
+                        .line_height(px(22.))
+                        .cursor_pointer()
+                        .hover(|style| style.bg(gpui::rgba(0xffffff1a)))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.disable_streamer_mode_forever(cx);
+                        }))
+                        .child(label),
+                )
+            })
             .child(
                 div()
                     .id("streamer-mode-close")

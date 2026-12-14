@@ -197,7 +197,19 @@ impl Root {
             _ => 83.328,
         };
         let mut art = Vec::new();
-        if kind != Kind::Decoration {
+        let mut frame_layers: Option<(Vec<AnyElement>, Vec<AnyElement>)> = None;
+        if kind == Kind::Frame {
+            self.request_frame_product(&sku.to_string());
+            if let Some(frame) = self.frame_of_sku(&sku.to_string()) {
+                frame_layers = Some(self.frame_layers(
+                    &frame,
+                    52.,
+                    Some(52.),
+                    super::super::profile_frames::FrameSurface::Preview,
+                    80.,
+                ));
+            }
+        } else if kind != Kind::Decoration {
             for url in &entry.art {
                 art.extend(self.picker_image(url));
             }
@@ -206,15 +218,6 @@ impl Root {
                 && let Some(url) = self.effect_store_art_url(sku, false)
             {
                 art.extend(self.picker_image(&url));
-            }
-            if art.is_empty()
-                && kind == Kind::Frame
-                && let Some(frame) = self.frame_of_sku(&sku.to_string())
-            {
-                for layer in &frame.layers {
-                    let url = super::super::profile_frames::layer_url(&frame.sku, &layer.id);
-                    art.extend(self.picker_image(&url));
-                }
             }
         }
         let wide = kind == Kind::Nameplate;
@@ -239,6 +242,7 @@ impl Root {
             .w(px(if wide { 224. } else { width }))
             .h(px(if wide { 42. } else { 80. }))
             .rounded(px(if wide { 8. } else { 4. }))
+            .when(kind == Kind::Frame, |this| this.overflow_hidden())
             .when(!wide, |this| this.bg(solid("--background-base-lowest")))
             .when(kind == Kind::Decoration, |this| {
                 this.flex()
@@ -337,7 +341,35 @@ impl Root {
         let mock = matches!(kind, Kind::Effect | Kind::Frame)
             .then(|| self.picker_image(PRESET_BACKGROUND))
             .flatten();
-        if let Some(mock) = mock {
+        if kind == Kind::Frame {
+            let (frame_back, frame_front) = frame_layers.unwrap_or_default();
+            let card = div()
+                .relative()
+                .size_full()
+                .rounded(px(4.))
+                .bg(color("--background-mod-subtle"))
+                .overflow_hidden()
+                .when_some(mock, |this, mock| {
+                    this.child(
+                        img(mock)
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .size_full()
+                            .object_fit(ObjectFit::Cover),
+                    )
+                });
+            tile = tile.child(
+                div()
+                    .absolute()
+                    .left(px((width - 52.) / 2.))
+                    .top(px(14.))
+                    .size(px(52.))
+                    .children(frame_back)
+                    .child(card)
+                    .children(frame_front),
+            );
+        } else if let Some(mock) = mock {
             tile = tile.child(
                 img(mock)
                     .absolute()
@@ -347,7 +379,7 @@ impl Root {
                     .rounded(px(4.))
                     .object_fit(ObjectFit::Cover),
             );
-        } else if matches!(kind, Kind::Effect | Kind::Frame) {
+        } else if kind == Kind::Effect {
             // Skeleton profile card the art is drawn over while the mock loads.
             tile = tile.child(
                 div()

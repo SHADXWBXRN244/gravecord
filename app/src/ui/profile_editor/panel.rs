@@ -533,6 +533,21 @@ impl Root {
                     .child(plus_badge())
             }))
             .on_click(cx.listener(|this, _, _, cx| this.profile_editor_pick(Kind::Effect, cx)));
+        if let Some(sku) = frame {
+            self.request_frame_product(&sku.to_string());
+        }
+        let (frame_back, frame_front) = frame
+            .and_then(|sku| self.frame_of_sku(&sku.to_string()))
+            .map(|parsed| {
+                self.frame_layers(
+                    &parsed,
+                    60.,
+                    Some(60.),
+                    crate::ui::profile_frames::FrameSurface::Preview,
+                    100.,
+                )
+            })
+            .unwrap_or_default();
         let frame_tile = tile("profile-editor-tile-frame", 100., 100.)
             .child(
                 div()
@@ -540,20 +555,26 @@ impl Root {
                     .left(px(20.))
                     .top(px(20.))
                     .size(px(60.))
-                    .rounded(px(4.))
-                    .bg(solid("--background-base-low"))
-                    .overflow_hidden()
-                    .children(
-                        skeleton.map(|image| {
-                            img(image)
-                                .absolute()
-                                .top_0()
-                                .left_0()
-                                .size_full()
-                                .object_fit(gpui::ObjectFit::Cover)
-                        }),
+                    .children(frame_back)
+                    .child(
+                        div()
+                            .relative()
+                            .size_full()
+                            .rounded(px(4.))
+                            .bg(solid("--background-base-low"))
+                            .overflow_hidden()
+                            .children(
+                                skeleton.map(|image| {
+                                    img(image)
+                                        .absolute()
+                                        .top_0()
+                                        .left_0()
+                                        .size_full()
+                                        .object_fit(gpui::ObjectFit::Cover)
+                                }),
+                            ),
                     )
-                    .children(self.profile_editor_art(frame, Kind::Frame, 60., 60.)),
+                    .children(frame_front),
             )
             .children(frame.is_none().then(|| {
                 div()
