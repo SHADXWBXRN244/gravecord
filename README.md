@@ -1,125 +1,127 @@
 <div align="center">
 
-<img src="docs/media/cover.jpg" alt="Shadowcord — Нативный клиент Discord на Rust и GPUI" width="100%">
+**English** · [Русский](README.ru.md) · [Project Website](https://shadxwbxrn244.github.io/shadowcord/)
+
+<img src="docs/media/cover.jpg" alt="Shadowcord — Native Rust & GPUI Discord Client" width="100%">
 
 # Shadowcord
 
-**Самостоятельный нативный клиент Discord для Windows на Rust (GPUI) без Electron и Chromium.**<br>
-Мгновенный отклик, минимальное потребление оперативной памяти и CPU, встроенный TCP + UDP прокси, 328 нативных плагинов, магазин тем и Questify — всё в одном `.exe`.
+**A native Discord desktop client for Windows built with Rust and GPUI — no Electron, no Chromium.**<br>
+Instant startup, minimal RAM and CPU footprint, built-in SOCKS5 TCP + UDP & HTTP proxy, 328 native Rust plugins, Theme Store, and Questify in a single lightweight executable.
 
-<a href="https://github.com/SHADXWBXRN244/shadowcord/releases/latest"><img src="https://img.shields.io/badge/Скачать%20для%20Windows-5865F2?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать Shadowcord для Windows"></a>
+<a href="https://github.com/SHADXWBXRN244/shadowcord/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-5865F2?style=for-the-badge&logo=windows&logoColor=white" alt="Download Shadowcord for Windows"></a>
 <a href="https://t.me/clear_hub"><img src="https://img.shields.io/badge/Telegram-%40clear__hub-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram @clear_hub"></a>
 
-![Release](https://img.shields.io/github/v/release/SHADXWBXRN244/shadowcord?style=flat-square&label=релиз&color=5865F2)
-![Downloads](https://img.shields.io/github/downloads/SHADXWBXRN244/shadowcord/total?style=flat-square&label=скачиваний&color=2b2b2b)
-![Platform](https://img.shields.io/badge/платформа-Windows%2010%20%2F%2011-2b2b2b?style=flat-square)
+![Release](https://img.shields.io/github/v/release/SHADXWBXRN244/shadowcord?style=flat-square&label=release&color=5865F2)
+![Downloads](https://img.shields.io/github/downloads/SHADXWBXRN244/shadowcord/total?style=flat-square&label=downloads&color=2b2b2b)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-2b2b2b?style=flat-square)
 ![Built with](https://img.shields.io/badge/Rust%20%2B%20GPUI-2b2b2b?style=flat-square&logo=rust&logoColor=white)
-![License](https://img.shields.io/badge/лицензия-GPL--3.0--or--later-2b2b2b?style=flat-square)
+![License](https://img.shields.io/badge/license-GPL--3.0--or--later-2b2b2b?style=flat-square)
 
-**[Сравнение с Discord и Phoenix](#сравнение-с-оригинальным-discord-и-discord-phoenix) · [Оптимизация и фон](#как-работает-оптимизация-памяти-и-фона) · [Возможности и фишки](#возможности-и-фишки-shadowcord) · [Установка](#установка) · [Прокси](#настройка-прокси) · [Сборка](#сборка-из-исходников) · [Telegram](https://t.me/clear_hub)**
+**[Comparison](#comparison-with-discord-electron-and-discord-phoenix) · [Memory Optimization](#memory--background-optimization) · [Features](#key-features) · [Installation](#installation) · [Proxy Setup](#proxy-configuration) · [Build](#building-from-source) · [Telegram](https://t.me/clear_hub)**
 
 </div>
 
 > [!IMPORTANT]
-> Новости, анонсы сборок и обратная связь — в Telegram-канале [**https://t.me/clear_hub**](https://t.me/clear_hub).
+> Release announcements, Nightly updates, and community feedback are posted in Telegram: [**https://t.me/clear_hub**](https://t.me/clear_hub).
 
 > [!WARNING]
-> Shadowcord — неофициальный клиент Discord. Использование сторонних клиентов противоречит условиям обслуживания Discord; вы используете его на свой страх и риск.
+> Shadowcord is an unofficial third-party client and is not affiliated with Discord Inc. Using third-party clients may violate Discord's Terms of Service; use at your own discretion.
 
 ---
 
-## Сравнение с оригинальным Discord и Discord Phoenix
+## Comparison with Discord (Electron) and Discord Phoenix
 
-Официальный **Discord (Electron)** работает как отдельный браузер Chromium + Node.js с несколькими фоновыми процессами. Новый официальный **Discord Phoenix** (нативный переписанный клиент на Rust + GPUI) заметно снизил нагрузку, но остаётся закрытым, без плагинов, встроенного прокси и кастомных тем без Nitro. **Shadowcord** построен на том же нативном стеке **Rust + GPUI**, добавляет глубокую селективную выгрузку памяти в фоне и сразу включает всё нужное из коробки:
+The official **Discord (Electron)** client runs a full Chromium + Node.js browser with multiple background processes. Official **Discord Phoenix** (rewritten in Rust + GPUI) reduced memory usage significantly, but remains closed-source without native plugins, built-in proxy routing, or custom themes without Nitro. **Shadowcord** builds on an open-source **Rust + GPUI** foundation, adding tiered background memory release and full out-of-the-box customization:
 
-| Параметр | Официальный Discord (Electron) | Discord Phoenix (Rust + GPUI) | Shadowcord (Rust + GPUI) |
+| Metric | Official Discord (Electron) | Discord Phoenix (Rust + GPUI) | Shadowcord (Rust + GPUI) |
 | :--- | :--- | :--- | :--- |
-| **Движок и процессы** | Chromium + Node.js (5–8+ процессов) | Нативный Rust + GPUI | **1 нативный процесс** (Rust + GPUI + D3D11) |
-| **ОЗУ в фоне / простое** | ~450 – 600 МБ | ~60 – 100 МБ (~83 МБ на замерах) | **~45 – 90 МБ** (до **46,2 МБ** в Eco-режиме) |
-| **ОЗУ при активном чате** | ~700 – 1 200+ МБ *(растёт до 2–4 ГБ)* | ~200 – 290 МБ | **~150 – 280 МБ** |
-| **ОЗУ в голосе / стриме** | ~1 200 – 2 000+ МБ | ~250 – 350 МБ | **~260 – 370 МБ** *(~1,6% CPU, аппаратный NV12)* |
-| **Холодный старт** | ~5+ секунд | < 1 секунды (~0,33 с) | **< 1 секунды** |
-| **Встроенный прокси** | Нет (только системный / сторонний TUN) | Нет | **SOCKS5h / HTTP** (TCP + **UDP** голос и Go Live) + **WebView2** |
-| **Плагины** | Нет (требуют инъекций Vencord/BetterDiscord) | Нет (закрытый клиент) | **328 встроенных плагинов на Rust** (EN + RU поиск) |
-| **Темы и обои** | Только встроенные / Nitro | Только встроенные / Nitro | **Магазин тем**, `.theme.css`, **QuickCSS**, свои обои |
-| **Questify (Задания)** | Нет | Нет | **Встроен в клиент** (автовыполнение + звук) |
-| **Статус и лицензия** | Проприетарный | Ранний доступ / Nitro rollout | **Бесплатно, открытый код (GPL-3.0-or-later)** |
+| **Engine & Processes** | Chromium + Node.js (5–8+ processes) | Native Rust + GPUI | **Single native process** (Rust + GPUI + D3D11) |
+| **RAM (Background / Idle)** | ~450 – 600 MB | ~60 – 100 MB (~83 MB measured) | **~45 – 90 MB** (down to **46.2 MB** in Eco mode) |
+| **RAM (Active Chat)** | ~700 – 1,200+ MB *(grows to 2–4 GB)* | ~200 – 290 MB | **~150 – 280 MB** |
+| **RAM (Voice / Screen Share)** | ~1,200 – 2,000+ MB | ~250 – 350 MB | **~260 – 370 MB** *(~1.6% CPU, hardware NV12)* |
+| **Cold Startup** | ~5+ seconds | < 1 second (~0.33 s) | **< 1 second** |
+| **Built-in Proxy** | None (system / external TUN only) | None | **SOCKS5h / HTTP** (TCP + **UDP** voice & Go Live) + **WebView2** |
+| **Plugins** | None (requires external Vencord/BD injection) | None (closed client) | **328 built-in Rust plugins** (bilingual EN + RU) |
+| **Themes & Wallpapers** | Built-in / Nitro only | Built-in / Nitro only | **Theme Store**, `.theme.css`, **QuickCSS**, custom backdrops, **Acrylic/Mica** |
+| **Questify** | None | None | **Built-in** (auto-completion + notification audio) |
+| **Status & License** | Proprietary | Early access / Nitro rollout | **Free, Open Source (GPL-3.0-or-later)** |
 
 > [!NOTE]
-> Показатели потребления приведены по типовым замерам в Диспетчере задач Windows 10/11 x64 (`Working Set` / `Private Working Set`) и зависят от количества открытых серверов, медиа в ленте и активности голосовых/видеозвонков.
+> Measurements are based on typical Windows 10/11 x64 Task Manager readings (`Working Set` / `Private Working Set`) and vary with server count, media density, and active voice/video streams.
 
 ---
 
-## Как работает оптимизация памяти и фона
+## Memory & Background Optimization
 
-Shadowcord не сбрасывает критичный интерфейс подчистую — вместо этого используется **уровневая селективная выгрузка (Tiered Memory Release)**:
+Instead of tearing down the whole active UI, Shadowcord uses **Tiered Memory Release**:
 
-- **Горячий UI всегда готов (мгновенное разворачивание)**:
-  - Активный открытый канал, видимые аватары участников, неймплейты и текстуры главного окна остаются готовыми к отрисовке, а пробуждение VSync-потока GPUI при выходе из свёрнутого/скрытого состояния срабатывает без задержек.
-  - Короткое переключение фокуса или Alt-Tab (< 5 секунд) не запускает троттлинг и сброс кэшей.
-- **Агрессивная выгрузка тяжёлых и редких ресурсов**:
-  - При сворачивании и простое в фоне выгружаются внеэкранные декодированные изображения, GIF-лупы, превью Go Live, неактивные видеодекодеры, превью тем/магазина, звуковые кэши и закрытые каналы с неактивными списками участников.
-  - Включается **Windows Efficiency Mode (`EcoQoS`)** для фонового окна, фоновый `heap_trim` (`HeapOptimizeResources`) возвращает свободную память ОС, а анимации отключаются, когда окно скрыто или перекрыто другим приложением.
-- **Аппаратное ускорение видео и стрима**:
-  - Аппаратное кодирование/декодирование H.264 через **D3D11 NV12** и прямой вывод AV1 без лишних CPU-копий кадра.
-
----
-
-## Возможности и фишки Shadowcord
-
-- **Полный интерфейс Discord на нативном GPUI**:
-  - Серверы, папки, форумы, ЛС, профили, эффекты и рамки профиля, декорированные аватары, быстрый переключатель (`Ctrl+K`), пикеры эмодзи, стикеров и GIF, светлая, тёмная и Midnight темы, **Spotify Listen Along**.
-  - **Голос, видео и Go Live** с E2EE-шифрованием звонков (**DAVE**), шумоподавлением и эхоподавлением.
-- **Встроенный сетевой стек с нативным прокси (TCP + UDP)**:
-  - **TCP** (API, авторизация, Gateway WebSocket, CDN, апдейтер) через `socks5h://` или `http://` с поддержкой логина и пароля.
-  - **UDP** (голос и демонстрация экрана Go Live) через встроенный **SOCKS5 `UDP ASSOCIATE`** (`RFC 1928` / `RFC 1929`).
-  - **WebView2** (капча, встроенные плееры и Activities) автоматически работает через активный прокси (`--proxy-server`).
-  - Автоматический переконнект голоса/стрима после перезапуска прокси, опциональный **авто-фоллбэк на прямое соединение (`Fallback to direct`)** для работы с Zapret, переключение **на лету без рестарта** и встроенный **TCP + UDP self-test**.
-- **328 встроенных плагинов на Rust**:
-  - Плагины Vencord и Equicord скомпилированы прямо внутрь бинарника (выключены по умолчанию).
-  - Полная поддержка **английского и русского языков** (описания, параметры, теги, резервные копии) и двуязычный поиск (`EN + RU`, нормализация `ё` → `е`).
-- **Редактор тем, встроенный магазин тем, QuickCSS и кастомные обои**:
-  - Каталог тем с поиском, предпросмотром и установкой в один клик.
-  - Загрузка `.theme.css` с диска или по HTTPS (`@import`, `var()`, `calc()`, `color-mix()`, ClearVision V7) с трансляцией в нативные токены `dc_tokens`.
-  - Поддержка собственных фоновых картинок с кадрированием, масштабом, **регулировкой затемнения (%)** и редактором **QuickCSS**.
-- **Встроенный Questify и улучшенный режим стримера**:
-  - Автоматическое выполнение заданий Discord (Orbs) с локализацией, настройкой уведомлений, громкости и тестом звука.
-  - На баннере режима стримера есть кнопка **«Не включать при OBS»** для мгновенного отключения автовключения.
-- **Умный поиск по настройкам (EN + RU)**:
-  - Поиск работает на русском и английском языках независимо от выбранной раскладки названий.
+- **Instant restore for the active UI**:
+  - The currently open channel, visible avatars, nameplates, and main window textures remain ready to paint, waking the GPUI VSync loop immediately when restored from minimized/hidden state.
+  - Short Alt-Tab switches (< 5 seconds) do not trigger throttling or cache eviction.
+- **Aggressive release of heavy offscreen resources**:
+  - When minimized or idle in the background, offscreen decoded images, GIF loops, Go Live previews, inactive video decoders, store thumbnails, sound caches, and closed channel member lists are released.
+  - **Windows Efficiency Mode (`EcoQoS`)** engages for background windows, periodic `heap_trim` (`HeapOptimizeResources`) returns free pages to the OS, and animations pause when occluded.
+- **Hardware-accelerated video & screen share**:
+  - H.264 hardware encode/decode via **D3D11 NV12** and direct AV1 output without redundant CPU frame copies.
 
 ---
 
-## Установка
+## Key Features
 
-Скачайте сборку со страницы [**Releases**](https://github.com/SHADXWBXRN244/shadowcord/releases/latest) или следите за обновлениями в [**Telegram @clear_hub**](https://t.me/clear_hub):
+- **Full Discord UI on native GPUI**:
+  - Servers, folders, forums, DMs, user profiles, profile effects & avatar decorations, Quick Switcher (`Ctrl+K`), emoji/sticker/GIF pickers, Light/Dark/Midnight palettes, and **Spotify Listen Along**.
+  - **Voice, Video, and Go Live** with **DAVE** E2EE call encryption, noise suppression, and echo cancellation.
+- **Built-in Native Proxy Stack (TCP + UDP)**:
+  - **TCP** (API, auth, Gateway WebSocket, CDN, updater) over `socks5h://` or `http://` with optional authentication.
+  - **UDP** (voice calls and Go Live streaming) over built-in **SOCKS5 `UDP ASSOCIATE`** (`RFC 1928` / `RFC 1929`).
+  - **WebView2** (captcha, embedded players, Activities) automatically routes through the active proxy (`--proxy-server`).
+  - Automatic voice/stream reconnect on proxy restart, optional **direct-connection fallback (`Fallback to direct`)**, **live switching without restart**, and a built-in **TCP + UDP self-test**.
+- **328 Native Rust Plugins**:
+  - Vencord and Equicord plugins compiled directly into the native binary (disabled by default).
+  - Full **English & Russian localization** across settings, plugin descriptions, tags, and search.
+- **Theme Store, `.theme.css`, QuickCSS & Windows Materials**:
+  - Built-in **Theme Store** (BetterDiscord v3 + GitHub) with search, live CSS preview, pagination (`Load more`), and one-click install.
+  - Local/remote `.theme.css` engine (`@import`, `var()`, `calc()`, `color-mix()`, ClearVision V7) mapped to native `dc_tokens`.
+  - Custom wallpaper editor (crop, zoom, darken %), **QuickCSS**, and opt-in Windows **Acrylic / Mica** backdrop materials for transparent themes.
+- **Built-in Questify & Streamer Mode**:
+  - Built-in Discord Quest auto-completion with configurable notifications, volume slider, and audio test.
+  - Streamer Mode notice includes a one-click **"Do not enable with OBS"** option.
+- **Bilingual Settings Search (EN + RU)**:
+  - Search settings in either English or Russian regardless of keyboard layout or UI language.
 
-1. **Установщик (`shadowcord-setup.exe`)** — стандартная установка на Windows с автоматическими обновлениями, подписанными ключом Ed25519. *(Для мягкого автообновления со старых версий `0.6.0.5` в релизе также приложен переходной файл `gravecord-setup.exe`.)*
-2. **Портативная версия (`shadowcord-portable.zip`)** — распакуйте в любую папку и запускайте `shadowcord.exe` (рядом должна лежать папка `app`).
+---
+
+## Installation
+
+Download the latest build from [**Releases**](https://github.com/SHADXWBXRN244/shadowcord/releases/latest) or follow updates in [**Telegram @clear_hub**](https://t.me/clear_hub):
+
+1. **Installer (`shadowcord-setup.exe`)** — standard Windows installation with Ed25519-signed automatic updates. *(A transition `gravecord-setup.exe` is also attached for seamless upgrades from legacy `0.6.0.5` installs.)*
+2. **Portable (`shadowcord-portable.zip`)** — extract anywhere and launch `shadowcord.exe` alongside the `app` folder.
 
 > [!NOTE]
-> Автоматические обновления приходят **только на прямую установку** (`shadowcord-setup.exe`). Портативная версия (`shadowcord-portable.zip`) не обновляется автоматически.
+> Automatic updates are delivered **only to direct installations** (`shadowcord-setup.exe`). Portable builds (`shadowcord-portable.zip`) do not auto-update.
 
 ---
 
-## Настройка прокси
+## Proxy Configuration
 
-Совместимо с любым локальным или удалённым **SOCKS5** / **HTTP** прокси (**v2rayN**, **NekoBox**, **Clash Verge**, **sing-box** на `127.0.0.1:<порт>`):
+Compatible with any local or remote **SOCKS5** / **HTTP** proxy on `127.0.0.1:<port>`:
 
-1. Откройте **Proxy** на экране входа или **Настройки → Proxy** в клиенте.
-2. Включите **Enable Proxy**, выберите **SOCKS5** (рекомендуется — работает и голос/Go Live по UDP) или **HTTP** (только TCP).
-3. Укажите хост и порт (например, `127.0.0.1` и `20808`), при необходимости логин и пароль.
-4. Нажмите **Test Connection** для проверки **TCP** и **UDP ASSOCIATE**.
-5. Нажмите **Save & Apply** — прокси применится сразу без перезапуска.
+1. Open **Proxy** on the login screen or go to **Settings → Proxy**.
+2. Toggle **Enable Proxy**, choose **SOCKS5** (recommended — supports UDP voice & Go Live) or **HTTP** (TCP only).
+3. Enter host and port (for example `127.0.0.1` and `20808`), and credentials if required.
+4. Click **Test Connection** to verify **TCP** and **UDP ASSOCIATE**.
+5. Click **Save & Apply** — changes apply immediately without restarting.
 
 > [!TIP]
-> Для голосовых каналов и Go Live через SOCKS5 в вашем прокси-клиенте должен быть включён **UDP forwarding**.
+> For voice channels and Go Live over SOCKS5, make sure **UDP forwarding** is enabled in your proxy client.
 
 ---
 
-## Сборка из исходников
+## Building from Source
 
-Требования: Windows 10/11 x64, Rust, Visual Studio Build Tools (MSVC + Windows SDK), LLVM (`LIBCLANG_PATH`), NASM и Git.
+Requirements: Windows 10/11 x64, Rust, Visual Studio Build Tools (MSVC + Windows SDK), LLVM (`LIBCLANG_PATH`), NASM, and Git.
 
 ```powershell
 git clone https://github.com/SHADXWBXRN244/shadowcord.git
@@ -132,11 +134,11 @@ git -C vendor/zed apply ..\..\patches\gpui.patch
 cargo xtask package
 ```
 
-Собранные файлы (`shadowcord-setup.exe`, `shadowcord.exe` и папка `app`) появятся в каталоге `../shadowcord-dist`.
+Packaged artifacts (`shadowcord-setup.exe`, `shadowcord.exe`, and `app/`) are written to `../shadowcord-dist`.
 
 ---
 
-## Лицензия
+## License & Attribution
 
-- Распространяется под лицензией **GPL-3.0-or-later** (подробнее в [LICENSE](LICENSE)).
-- Telegram-канал с новостями и обновлениями: [**https://t.me/clear_hub**](https://t.me/clear_hub)
+- Built on an open-source Rust + GPUI foundation (forked from [Gravecord](https://github.com/LoreanXavier/gravecord)) and licensed under **GPL-3.0-or-later** (see [LICENSE](LICENSE)).
+- News & release updates: [**https://t.me/clear_hub**](https://t.me/clear_hub)

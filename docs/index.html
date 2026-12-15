@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shadowcord — Native Rust &amp; GPUI Discord Client for Windows</title>
+  <meta name="description" content="Shadowcord is a fast, lightweight native Discord desktop client for Windows built with Rust and GPUI (no Electron). Features ~45 MB idle RAM, built-in SOCKS5 TCP/UDP &amp; HTTP proxy, 328 Rust plugins (EN+RU), Theme Store, and Windows Acrylic/Mica support." />
+  <meta name="keywords" content="Shadowcord, Discord client, Rust Discord client, GPUI, no Electron, lightweight Discord, SOCKS5 UDP proxy, Windows Discord client" />
+  <link rel="canonical" href="https://shadxwbxrn244.github.io/shadowcord/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Shadowcord — Native Rust &amp; GPUI Discord Client" />
+  <meta property="og:description" content="Fast native Discord desktop client for Windows without Electron. Built-in SOCKS5 TCP/UDP proxy, 328 Rust plugins, Theme Store &amp; ~45 MB idle RAM." />
+  <meta property="og:url" content="https://shadxwbxrn244.github.io/shadowcord/" />
+  <meta property="og:image" content="https://shadxwbxrn244.github.io/shadowcord/media/cover.jpg" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Shadowcord — Native Rust &amp; GPUI Discord Client" />
+  <meta name="twitter:description" content="No Electron. Native Rust + GPUI desktop client for Windows with SOCKS5 TCP/UDP proxy, 328 plugins, and Theme Store." />
+  <meta name="twitter:image" content="https://shadxwbxrn244.github.io/shadowcord/media/cover.jpg" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Shadowcord",
+    "operatingSystem": "Windows 10, Windows 11",
+    "applicationCategory": "CommunicationApplication",
+    "description": "Native Rust and GPUI Discord desktop client for Windows with built-in SOCKS5 TCP/UDP & HTTP proxy, 328 plugins (EN+RU), Theme Store, and tiered memory release.",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "url": "https://shadxwbxrn244.github.io/shadowcord/",
+    "downloadUrl": "https://github.com/SHADXWBXRN244/shadowcord/releases/latest",
+    "sameAs": [
+      "https://github.com/SHADXWBXRN244/shadowcord",
+      "https://t.me/clear_hub"
+    ],
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --surface: #131620;
+      --surface-2: #1a1f2e;
+      --border: #272d40;
+      --text: #eef1f7;
+      --muted: #9aa4b8;
+      --accent: #5865f2;
+      --accent-2: #8b5cf6;
+      --ok: #3ba55c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #171a2d 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: #8ea1ff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 20px 64px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; }
+    .badge-pill {
+      font-size: 12px; padding: 3px 9px; border-radius: 999px;
+      background: rgba(88,101,242,.18); color: #b7c2ff; border: 1px solid rgba(88,101,242,.4);
+    }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .lang-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    .lang-btn:hover { border-color: var(--accent); }
+    .hero { text-align: center; padding: 36px 0 28px; }
+    .hero img {
+      width: 100%; max-height: 440px; object-fit: cover; border-radius: 16px;
+      border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0,0,0,.55);
+      margin-bottom: 28px;
+    }
+    h1 { font-size: clamp(30px, 5vw, 46px); margin: 0 0 12px; letter-spacing: -0.02em; }
+    .lead { color: var(--muted); font-size: 18px; max-width: 760px; margin: 0 auto 24px; }
+    .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 14px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 15px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      transition: transform .12s ease, border-color .15s ease;
+    }
+    .btn:hover { text-decoration: none; transform: translateY(-1px); border-color: var(--accent); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent; color: #fff;
+    }
+    .note { color: var(--muted); font-size: 13px; }
+    section { margin-top: 44px; }
+    h2 { font-size: 24px; margin: 0 0 16px; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 14px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+    th { background: var(--surface-2); color: #dce2f0; font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+    .hl { color: #b8c4ff; font-weight: 600; }
+    footer {
+      margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <span>Shadowcord</span>
+        <span class="badge-pill">Rust + GPUI</span>
+      </div>
+      <div class="nav-actions">
+        <a href="https://github.com/SHADXWBXRN244/shadowcord" rel="noopener">GitHub</a>
+        <a href="https://t.me/clear_hub" rel="noopener">Telegram</a>
+        <button class="lang-btn" id="langToggle" type="button">RU / EN</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <img src="media/cover.jpg" alt="Shadowcord — Native Rust and GPUI Discord client for Windows" />
+        <h1 data-i18n="heroTitle">Native Discord Client on Rust &amp; GPUI</h1>
+        <p class="lead" data-i18n="heroLead">
+          Zero Electron, zero Chromium. Instant cold start, ~45–90 MB idle RAM, built-in SOCKS5 TCP/UDP &amp; HTTP proxy,
+          328 native Rust plugins (EN + RU), Theme Store, and Windows Acrylic/Mica support.
+        </p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/SHADXWBXRN244/shadowcord/releases/latest" rel="noopener" data-i18n="btnDownload">Download for Windows</a>
+          <a class="btn" href="https://github.com/SHADXWBXRN244/shadowcord" rel="noopener" data-i18n="btnGithub">View on GitHub</a>
+          <a class="btn" href="https://t.me/clear_hub" rel="noopener">Telegram @clear_hub</a>
+        </div>
+        <div class="note" data-i18n="autoUpdateNote">
+          Auto-updates apply only to direct installer builds (shadowcord-setup.exe). Portable builds do not auto-update.
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="cmpTitle">Resource Comparison</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="colMetric">Metric</th>
+                <th>Discord (Electron)</th>
+                <th>Discord Phoenix (Rust + GPUI)</th>
+                <th>Shadowcord (Rust + GPUI)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="rowEngine">Engine</td>
+                <td>Chromium + Node.js (5–8+ processes)</td>
+                <td>Native Rust + GPUI</td>
+                <td class="hl" data-i18n="valEngine">Single native process (Rust + GPUI + D3D11)</td>
+              </tr>
+              <tr>
+                <td data-i18n="rowIdle">Background / Idle RAM</td>
+                <td>~450 – 600 MB</td>
+                <td>~60 – 100 MB</td>
+                <td class="hl" data-i18n="valIdle">~45 – 90 MB (46.2 MB Eco)</td>
+              </tr>
+              <tr>
+                <td data-i18n="rowChat">Active Chat RAM</td>
+                <td>~700 – 1,200+ MB</td>
+                <td>~200 – 290 MB</td>
+                <td class="hl">~150 – 280 MB</td>
+              </tr>
+              <tr>
+                <td data-i18n="rowVoice">Voice / Screen Share</td>
+                <td>~1,200 – 2,000+ MB</td>
+                <td>~250 – 350 MB</td>
+                <td class="hl" data-i18n="valVoice">~260 – 370 MB (~1.6% CPU, D3D11 NV12)</td>
+              </tr>
+              <tr>
+                <td data-i18n="rowProxy">Built-in Proxy</td>
+                <td data-i18n="no">No</td>
+                <td data-i18n="no">No</td>
+                <td class="hl">SOCKS5h / HTTP (TCP + UDP) + WebView2</td>
+              </tr>
+              <tr>
+                <td data-i18n="rowPlugins">Plugins &amp; Themes</td>
+                <td data-i18n="extOnly">External patches / Nitro</td>
+                <td data-i18n="closed">Closed client / Nitro</td>
+                <td class="hl" data-i18n="valPlugins">328 Rust plugins + Theme Store + Acrylic/Mica</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="featTitle">Key Highlights</h2>
+        <div class="grid">
+          <div class="card">
+            <h3 data-i18n="f1Title">Tiered Memory Release</h3>
+            <p data-i18n="f1Desc">Keeps the active chat hot for instant restore while unloading offscreen media, GIFs, and inactive caches with Windows EcoQoS.</p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="f2Title">Native TCP + UDP Proxy</h3>
+            <p data-i18n="f2Desc">Full SOCKS5 (RFC 1928 UDP ASSOCIATE) and HTTP proxy routing for API, Gateway, Voice, Go Live, and WebView2 with live switching.</p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="f3Title">328 Native Plugins (EN + RU)</h3>
+            <p data-i18n="f3Desc">Compiled directly into Rust with full English and Russian translations, bilingual settings search, and built-in Questify.</p>
+          </div>
+          <div class="card">
+            <h3 data-i18n="f4Title">Theme Store &amp; Acrylic/Mica</h3>
+            <p data-i18n="f4Desc">Browse BetterDiscord v3 &amp; GitHub themes, preview CSS live, customize wallpapers, and enable Windows Acrylic or Mica backdrops.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span data-i18n="footerBase">Built on an open-source Rust + GPUI foundation (forked from Gravecord) under GPL-3.0-or-later. Not affiliated with Discord Inc.</span>
+      <span>
+        <a href="https://github.com/SHADXWBXRN244/shadowcord" rel="noopener">GitHub</a> ·
+        <a href="https://github.com/SHADXWBXRN244/shadowcord/releases" rel="noopener">Releases</a> ·
+        <a href="https://t.me/clear_hub" rel="noopener">Telegram</a>
+      </span>
+    </footer>
+  </div>
+
+  <script>
+    const dict = {
+      ru: {
+        heroTitle: "Нативный клиент Discord на Rust и GPUI",
+        heroLead: "Без Electron и Chromium. Холодный старт < 1 сек, ~45–90 МБ ОЗУ в простое, встроенный SOCKS5 TCP/UDP и HTTP прокси, 328 нативных плагинов (EN + RU), магазин тем и поддержка Windows Acrylic/Mica.",
+        btnDownload: "Скачать для Windows",
+        btnGithub: "Открыть на GitHub",
+        autoUpdateNote: "Автообновления приходят только на прямую установку (shadowcord-setup.exe). На portable-версию автообновления не приходят.",
+        cmpTitle: "Сравнение потребления ресурсов",
+        colMetric: "Параметр",
+        rowEngine: "Движок",
+        valEngine: "1 нативный процесс (Rust + GPUI + D3D11)",
+        rowIdle: "ОЗУ в фоне / простое",
+        valIdle: "~45 – 90 МБ (до 46,2 МБ в Eco)",
+        rowChat: "ОЗУ при активном чате",
+        rowVoice: "ОЗУ в голосе / стриме",
+        valVoice: "~260 – 370 МБ (~1,6% CPU, D3D11 NV12)",
+        rowProxy: "Встроенный прокси",
+        no: "Нет",
+        rowPlugins: "Плагины и темы",
+        extOnly: "Сторонние патчи / Nitro",
+        closed: "Закрытый клиент / Nitro",
+        valPlugins: "328 плагинов + Магазин тем + Acrylic/Mica",
+        featTitle: "Ключевые возможности",
+        f1Title: "Уровневая выгрузка памяти",
+        f1Desc: "Держит активный чат готовым к мгновенному разворачиванию и выгружает фоновые медиа, GIF и неактивные кэши с Windows EcoQoS.",
+        f2Title: "Нативный прокси TCP + UDP",
+        f2Desc: "Полноценный SOCKS5 (UDP ASSOCIATE) и HTTP-прокси для API, Gateway, голоса, Go Live и WebView2 с переключением на лету.",
+        f3Title: "328 плагинов (EN + RU)",
+        f3Desc: "Скомпилированы прямо в бинарник на Rust с полным русским и английским переводом, умным поиском и встроенным Questify.",
+        f4Title: "Магазин тем и Acrylic/Mica",
+        f4Desc: "Каталог BetterDiscord v3 и GitHub, живой предпросмотр CSS, свои обои и системные эффекты Windows Acrylic/Mica.",
+        footerBase: "Построен на открытой кодовой базе Rust + GPUI (форк Gravecord), лицензия GPL-3.0-or-later. Не связан с Discord Inc."
+      }
+    };
+    const en = {};
+    document.querySelectorAll("[data-i18n]").forEach((el) => { en[el.dataset.i18n] = el.textContent; });
+    function applyLang(lang) {
+      const map = lang === "ru" ? dict.ru : en;
+      document.documentElement.lang = lang;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.dataset.i18n;
+        if (map[key]) el.textContent = map[key];
+      });
+      localStorage.setItem("shadowcord_lang", lang);
+    }
+    const saved = localStorage.getItem("shadowcord_lang");
+    const initLang = saved || ((navigator.language || "").toLowerCase().startsWith("ru") ? "ru" : "en");
+    if (initLang === "ru") applyLang("ru");
+    document.getElementById("langToggle").addEventListener("click", () => {
+      applyLang(document.documentElement.lang === "ru" ? "en" : "ru");
+    });
+  </script>
+</body>
+</html>
