@@ -9,11 +9,11 @@ use image::{AnimationDecoder, codecs::webp::WebPDecoder};
 use openh264::formats::YUVSource;
 use std::io::Cursor;
 
-/// Embedded 200 x 200 @ 60 fps transparent animated WebP for the Gravecord splash spinner.
+/// Embedded 400 x 400 @ 60 fps transparent animated WebP for the Shadowcord splash spinner.
 const SPINNER_WEBP: &[u8] = include_bytes!("../assets/branding/gravecord/spinner.webp");
 #[cfg(test)]
-/// Canvas edge in pixels for the bundled loop (200 x 200).
-const SPINNER_SIZE: u32 = 200;
+/// Canvas edge in pixels for the bundled loop (400 x 400).
+const SPINNER_SIZE: u32 = 400;
 #[cfg(test)]
 /// Number of frames in one full cycle at [`FPS`] (2.40 s).
 const SPINNER_FRAMES: usize = 144;

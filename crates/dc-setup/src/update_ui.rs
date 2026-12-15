@@ -43,7 +43,7 @@ const SPLASH_BORDER: (u8, u8, u8) = (0x3a, 0x3e, 0x45);
 const SPLASH_TRACK: (u8, u8, u8) = (0x3c, 0x40, 0x46);
 const SPLASH_MUTED: (u8, u8, u8) = (0xb5, 0xba, 0xc1);
 
-/// Embedded 200 x 200 @ 60 fps Gravecord soil-gravestone loop shared with `app/src/spinner.rs`.
+/// Embedded 400 x 400 @ 60 fps Shadowcord splash loop shared with `app/src/spinner.rs`.
 const SPINNER_WEBP: &[u8] = include_bytes!("../../../app/assets/branding/gravecord/spinner.webp");
 const SPINNER_FPS: f32 = 60.0;
 const SPINNER_SLOT: i32 = 200;
@@ -1070,10 +1070,10 @@ mod tests {
     #[test]
     fn spinner_clip_decodes_full_60fps_loop_over_splash_bg() {
         let clip = SpinnerClip::decode().expect("embedded spinner.webp decodes");
-        assert_eq!(clip.width, 200);
-        assert_eq!(clip.height, 200);
+        assert_eq!(clip.width, 400);
+        assert_eq!(clip.height, 400);
         assert_eq!(clip.frames.len(), 144);
-        assert_eq!(clip.frames[0].len(), 200 * 200 * 4);
+        assert_eq!(clip.frames[0].len(), 400 * 400 * 4);
         // Top-left transparent corner is composited cleanly onto SPLASH_BG in BGRX order.
         assert_eq!(&clip.frames[0][0..4], &[SPLASH_BG.2, SPLASH_BG.1, SPLASH_BG.0, 0]);
         assert_ne!(clip.frames[0], clip.frames[72]);
