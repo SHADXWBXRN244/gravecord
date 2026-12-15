@@ -37,7 +37,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, PWSTR, w};
 
 pub const WEBVIEW2_URL: &str = "https://developer.microsoft.com/microsoft-edge/webview2/";
-const PUBLISHER: &str = "LoreanXavier";
+const PUBLISHER: &str = "SHADXWBXRN244";
 const UNINSTALL_ROOT: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -463,10 +463,23 @@ enum Match {
 
 /// `image` is the process's full image path when it could be read; `name` its file name from the process list.
 fn classify(image: Option<&Path>, name: &str, wanted: &Path) -> Match {
+    let same_dir_legacy = |img: &Path| {
+        name.eq_ignore_ascii_case("gravecord.exe")
+            && wanted
+                .parent()
+                .zip(img.parent())
+                .is_some_and(|(w, i)| crate::paths::same_path(i, w))
+    };
     match image {
-        Some(image) if crate::paths::same_path(image, wanted) => Match::Yes,
+        Some(image) if crate::paths::same_path(image, wanted) || same_dir_legacy(image) => {
+            Match::Yes
+        }
         Some(_) => Match::No,
-        None if name.eq_ignore_ascii_case("shadowcord.exe") => Match::Unknown,
+        None if name.eq_ignore_ascii_case("shadowcord.exe")
+            || name.eq_ignore_ascii_case("gravecord.exe") =>
+        {
+            Match::Unknown
+        }
         None => Match::No,
     }
 }
@@ -488,7 +501,9 @@ pub fn running(exe: &Path) -> Vec<Running> {
             let name = String::from_utf16_lossy(
                 &entry.szExeFile[..entry.szExeFile.iter().position(|c| *c == 0).unwrap_or(0)],
             );
-            if name.eq_ignore_ascii_case(&wanted_name) || name.eq_ignore_ascii_case("shadowcord.exe")
+            if name.eq_ignore_ascii_case(&wanted_name)
+                || name.eq_ignore_ascii_case("shadowcord.exe")
+                || name.eq_ignore_ascii_case("gravecord.exe")
             {
                 let image = image_path(entry.th32ProcessID);
                 match classify(image.as_deref(), &name, exe) {

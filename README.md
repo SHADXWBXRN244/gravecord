@@ -132,7 +132,7 @@ git -C vendor/zed apply ..\..\patches\gpui.patch
 cargo xtask package
 ```
 
-Собранные файлы (`shadowcord-setup.exe`, `shadowcord.exe` и папка `app`) появятся в каталоге `../gravecord-dist`.
+Собранные файлы (`shadowcord-setup.exe`, `shadowcord.exe` и папка `app`) появятся в каталоге `../shadowcord-dist`.
 
 ---
 

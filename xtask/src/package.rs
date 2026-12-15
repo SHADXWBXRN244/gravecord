@@ -28,12 +28,14 @@ use std::process::Command;
 const TARGET_DIR: &str = "target/dist";
 
 pub(crate) fn dist_dir(repo: &Path) -> PathBuf {
-    if let Some(dir) = std::env::var_os("GRAVECORD_DIST_DIR") {
+    if let Some(dir) = std::env::var_os("SHADOWCORD_DIST_DIR")
+        .or_else(|| std::env::var_os("GRAVECORD_DIST_DIR"))
+    {
         return PathBuf::from(dir);
     }
     repo.parent()
         .expect("repo has a parent")
-        .join("gravecord-dist")
+        .join("shadowcord-dist")
 }
 
 pub(crate) fn app_version(repo: &Path) -> Result<String> {

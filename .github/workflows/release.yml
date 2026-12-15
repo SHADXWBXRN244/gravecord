@@ -107,7 +107,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             "release_name=Shadowcord $tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           }
-          $distRoot = Join-Path (Split-Path $PWD -Parent) "gravecord-dist"
+          $distRoot = Join-Path (Split-Path $PWD -Parent) "shadowcord-dist"
           $dist = if ($isNightly) { Join-Path $distRoot "nightly" } else { $distRoot }
           $zipOut = Join-Path $PWD "shadowcord-portable.zip"
           Compress-Archive -Path (Join-Path $dist "shadowcord.exe"), (Join-Path $dist "app") -DestinationPath $zipOut -CompressionLevel Optimal

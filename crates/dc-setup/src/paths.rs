@@ -176,7 +176,7 @@ fn check_spelling(dir: &Path, protected: &Protected) -> Result<(), String> {
     for data in &protected.data_dirs {
         if is_within(dir, &canonical_lenient(data)) {
             return Err(format!(
-                "{} holds your gravecord settings and sign-in; pick another folder.",
+                "{} holds your Shadowcord settings and sign-in; pick another folder.",
                 data.display()
             ));
         }

@@ -48,7 +48,11 @@ impl Plan {
         };
         plan.register = !old.reg_keys.is_empty() || !old.shortcuts.is_empty();
         if let Some(key) = old.reg_keys.first() {
-            plan.reg_key = key.clone();
+            plan.reg_key = if key.eq_ignore_ascii_case("gravecord") {
+                paths::DEFAULT_KEY.to_owned()
+            } else {
+                key.clone()
+            };
         }
         plan.desktop_shortcut = old.shortcuts.iter().any(|link| on_desktop(link));
         // The Start Menu shortcut names the install; a record with only a desktop one still gives its name.
@@ -61,7 +65,11 @@ impl Plan {
             .and_then(|stem| stem.to_str())
             .filter(|stem| paths::plain_name(stem));
         if let Some(name) = named {
-            plan.shortcut_name = name.to_owned();
+            plan.shortcut_name = if name.eq_ignore_ascii_case("gravecord") {
+                paths::DEFAULT_SHORTCUT.to_owned()
+            } else {
+                name.to_owned()
+            };
         }
         plan
     }
@@ -935,6 +943,33 @@ mod tests {
             uninstall_as(&dir, &removal(), Some(&spelling)).unwrap();
             assert!(dir.join(UNINSTALLER).exists(), "{}", spelling.display());
         }
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn keeping_migrates_legacy_gravecord_shortcut_and_reg_key_to_shadowcord() {
+        let base = scratch("migrate-legacy");
+        let dir = base.join("install");
+        let start_menu = base.join("StartMenu");
+        let old = Manifest {
+            version: "0.6.0.5".to_owned(),
+            reg_keys: vec!["gravecord".to_owned()],
+            shortcuts: vec![start_menu.join("gravecord.lnk")],
+            ..Manifest::default()
+        };
+        let migrated = Plan::keeping(dir.clone(), Some(&old), None);
+        assert_eq!(migrated.reg_key, paths::DEFAULT_KEY);
+        assert_eq!(migrated.shortcut_name, paths::DEFAULT_SHORTCUT);
+
+        let custom = Manifest {
+            version: "0.6.0.6".to_owned(),
+            reg_keys: vec!["my-custom-key".to_owned()],
+            shortcuts: vec![start_menu.join("My Discord.lnk")],
+            ..Manifest::default()
+        };
+        let preserved = Plan::keeping(dir, Some(&custom), None);
+        assert_eq!(preserved.reg_key, "my-custom-key");
+        assert_eq!(preserved.shortcut_name, "My Discord");
         let _ = std::fs::remove_dir_all(&base);
     }
 }
