@@ -413,7 +413,7 @@ pub fn run_args(repo: &Path, args: &[&str]) -> Result<()> {
     }
     let binary = repo.join(TARGET_DIR).join("release").join(NAME);
     let assets = repo.join("app/assets");
-    let icon = repo.join("app/assets/branding/gravecord/app/gravecord_256.png");
+    let icon = repo.join("app/assets/branding/gravecord/app/shadowcord_256.png");
     let license = repo.join("LICENSE");
     let dist = if nightly {
         package::dist_dir(repo).join("nightly").join("linux")

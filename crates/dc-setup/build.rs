@@ -3,7 +3,7 @@
 mod version_info;
 
 fn main() {
-    println!("cargo:rerun-if-changed=../../app/assets/branding/gravecord/app/gravecord.ico");
+    println!("cargo:rerun-if-changed=../../app/assets/branding/gravecord/app/shadowcord.ico");
     println!("cargo:rerun-if-changed=../../app/Cargo.toml");
     println!("cargo:rerun-if-changed=../dc-release/src/version_info.rs");
     println!("cargo:rerun-if-changed=setup.rc");
@@ -11,8 +11,8 @@ fn main() {
     println!("cargo:rerun-if-env-changed=GRAVECORD_BUILD_VERSION");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     std::fs::copy(
-        "../../app/assets/branding/gravecord/app/gravecord.ico",
-        out.join("gravecord.ico"),
+        "../../app/assets/branding/gravecord/app/shadowcord.ico",
+        out.join("shadowcord.ico"),
     )
     .unwrap();
     // The setup carries the version of the app it installs.

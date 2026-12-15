@@ -7,14 +7,14 @@
 mod version_info;
 
 fn main() {
-    println!("cargo:rerun-if-changed=assets/branding/gravecord/app/gravecord.ico");
+    println!("cargo:rerun-if-changed=assets/branding/gravecord/app/shadowcord.ico");
     println!("cargo:rerun-if-changed=app.rc");
     println!("cargo:rerun-if-changed=../crates/dc-release/src/version_info.rs");
     println!("cargo:rerun-if-env-changed=GRAVECORD_BUILD_VERSION");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     std::fs::copy(
-        "assets/branding/gravecord/app/gravecord.ico",
-        out.join("gravecord.ico"),
+        "assets/branding/gravecord/app/shadowcord.ico",
+        out.join("shadowcord.ico"),
     )
     .unwrap();
     // A nightly package names its stamped version; any other build is the crate's.

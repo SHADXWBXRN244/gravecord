@@ -19,8 +19,8 @@ pub(crate) fn issues_url() -> String {
     format!("{}/issues/new", updater::repository().trim_end_matches('/'))
 }
 
-/// Who testers send their logs to.
-pub(crate) const CONTACT: &str = "loreanxavier";
+/// Where testers can send bug reports and logs in Telegram.
+pub(crate) const TELEGRAM_URL: &str = "https://t.me/clear_hub";
 
 fn heading(text: &'static str) -> AnyElement {
     div()
@@ -431,13 +431,9 @@ impl Root {
             .gap(px(8.))
             .child(label(tr("Something went wrong?", "Что-то пошло не так?")))
             .child(subtle(if is_ru() {
-                format!(
-                    "Откройте тикет на GitHub Issues (достаточно бесплатного аккаунта) и приложите файлы ниже, либо отправьте их {CONTACT} в Discord. Опишите, что вы делали и что произошло; скриншот или видео тоже помогут. В логах нет паролей или токенов."
-                )
+                "Откройте тикет на GitHub Issues (достаточно бесплатного аккаунта) и приложите файлы ниже, либо отправьте их в наш Telegram-канал (t.me/clear_hub). Опишите, что вы делали и что произошло; скриншот или видео тоже помогут. В логах нет паролей или токенов."
             } else {
-                format!(
-                    "Open an issue on GitHub Issues (a free GitHub account is enough) and attach the files below, or send them to {CONTACT} on Discord. Say what you did and what happened; a screenshot or video helps too. The logs say what the app did; they hold no password or token."
-                )
+                "Open an issue on GitHub Issues (a free GitHub account is enough) and attach the files below, or send them to our Telegram channel (t.me/clear_hub). Say what you did and what happened; a screenshot or video helps too. The logs say what the app did; they hold no password or token."
             }))
             .child(
                 div()
@@ -461,17 +457,16 @@ impl Root {
                     )
                     .child(
                         pressable(
-                            "report-copy-contact",
-                            tr("Copy Discord Username", "Скопировать тег Discord"),
+                            "report-open-telegram",
+                            tr("Open Telegram", "Открыть Telegram"),
                             ButtonKind::Secondary,
                         )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(CONTACT.to_owned()));
-                                this.put_app_toast(
-                                    tr("Copied!", "Скопировано!").to_owned(),
-                                    true,
-                                    cx,
-                                );
+                            .on_click(cx.listener(|_, _, _, cx| {
+                                if crate::storage::is_capture_run() {
+                                    tracing::info!("report a bug: telegram (capture no-op)");
+                                } else {
+                                    cx.open_url(TELEGRAM_URL);
+                                }
                             })),
                     ),
             )

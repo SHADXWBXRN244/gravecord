@@ -20,6 +20,7 @@ pub(crate) fn tr_label(label: &str) -> &str {
             "Proxy" => return "Прокси",
             "Updates" => return "Обновления",
             "Report a Bug" => return "Сообщить об ошибке",
+            "Game Overlay" => return "Игровой оверлей",
             "Experiments" => return "Эксперименты",
             "Staff Only" => return "Для сотрудников",
             _ => {}

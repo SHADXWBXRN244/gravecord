@@ -813,7 +813,7 @@ impl Root {
                 .justify_center()
                 .child(
                     svg()
-                        .path("icons/gravecord_mark.svg")
+                        .path("icons/shadowcord_mark.svg")
                         .size(px(52. * look.spinner_scale))
                         .text_color(color("--text-default")),
                 )

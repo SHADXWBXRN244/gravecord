@@ -43,7 +43,7 @@ pub fn home_path() -> &'static str {
 }
 pub fn preview(set: IconSet) -> Arc<Image> {
     let bytes: &'static [u8] = match set {
-        IconSet::Gravecord => include_bytes!("../assets/branding/gravecord/app/gravecord_32.png"),
+        IconSet::Gravecord => include_bytes!("../assets/branding/gravecord/app/shadowcord_32.png"),
         IconSet::Original => include_bytes!("../assets/branding/original/app/app_32.png"),
     };
     Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))
@@ -57,7 +57,7 @@ pub fn login_logo() -> Arc<Image> {
 pub fn qr_logo() -> Arc<Image> {
     Arc::new(Image::from_bytes(
         ImageFormat::Png,
-        include_bytes!("../assets/branding/gravecord/app/gravecord_64.png").to_vec(),
+        include_bytes!("../assets/branding/gravecord/app/shadowcord_64.png").to_vec(),
     ))
 }
 
@@ -107,7 +107,7 @@ fn ico_frame(bytes: &[u8], size: u32) -> Option<Vec<u8>> {
 pub fn app_pixels(set: IconSet, size: u32) -> Option<Vec<u8>> {
     let root = crate::find_assets()?;
     let file = match set {
-        IconSet::Gravecord => "gravecord/app/gravecord.ico",
+        IconSet::Gravecord => "gravecord/app/shadowcord.ico",
         IconSet::Original => "original/app/app.ico",
     };
     decode_icon(&root.join("branding").join(file), size)

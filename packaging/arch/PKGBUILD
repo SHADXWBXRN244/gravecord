@@ -154,7 +154,7 @@ package() {
   find "$lib/app/assets" -type d -exec chmod 755 {} +
   find "$lib/app/assets" -type f -exec chmod 644 {} +
   # Its autostart entry names the icon beside the executable.
-  install -Dm644 "$branding/gravecord_256.png" "$lib/gravecord.png"
+  install -Dm644 "$branding/shadowcord_256.png" "$lib/gravecord.png"
 
   install -dm755 "$pkgdir/usr/bin"
   ln -s "/usr/lib/$pkgname/gravecord" "$pkgdir/usr/bin/gravecord"
@@ -166,9 +166,9 @@ package() {
   fi
   local size
   for size in 16 20 24 32 40 48 64 256; do
-    install -Dm644 "$branding/gravecord_$size.png" \
+    install -Dm644 "$branding/shadowcord_$size.png" \
       "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/gravecord.png"
   done
-  install -Dm644 "$branding/gravecord.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/gravecord.svg"
+  install -Dm644 "$branding/shadowcord.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/gravecord.svg"
   install -Dm644 "$root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
