@@ -23,6 +23,8 @@ use std::time::{Duration, Instant};
 
 const STORE_FETCH_KEY: &str = "theme:store:bd";
 const GITHUB_FETCH_KEY: &str = "theme:store:gh";
+const GITHUB_PAGE_FETCH_PREFIX: &str = "theme:store:gh:page:";
+const STORE_PAGE_SIZE: usize = 40;
 const STORE_INSTALL_PREFIX: &str = "theme:store:install:";
 const GH_TREE_PREFIX: &str = "theme:gh-tree:";
 const PREVIEW_FETCH_PREFIX: &str = "theme:preview:";
@@ -106,6 +108,7 @@ struct PendingGithubTarget {
 struct ThemesUiState {
     tab: ThemesTab,
     store_filter: StoreFilter,
+    store_visible_limit: usize,
     store_search: Option<Entity<Editor>>,
     online_editor: Option<Entity<Editor>>,
     quick_css_editor: Option<Entity<Editor>>,
@@ -123,6 +126,7 @@ impl Default for ThemesUiState {
         Self {
             tab: ThemesTab::Local,
             store_filter: StoreFilter::All,
+            store_visible_limit: STORE_PAGE_SIZE,
             store_search: None,
             online_editor: None,
             quick_css_editor: None,
@@ -315,6 +319,14 @@ impl Root {
             let bytes = decode_b64_field(body);
             let err = body["error"].as_str();
             themes::apply_github_catalog_response(bytes.as_deref(), err);
+            cx.notify();
+            return true;
+        }
+        if let Some(page_str) = key.strip_prefix(GITHUB_PAGE_FETCH_PREFIX) {
+            let page = page_str.parse::<u32>().unwrap_or(1);
+            let bytes = decode_b64_field(body);
+            let err = body["error"].as_str();
+            themes::append_github_catalog_response(bytes.as_deref(), err, page);
             cx.notify();
             return true;
         }
@@ -1643,6 +1655,7 @@ impl Root {
             });
             cx.subscribe(&ed, |_, _, event: &EditorEvent, cx| {
                 if matches!(event, EditorEvent::Edited) {
+                    UI_STATE.with(|s| s.borrow_mut().store_visible_limit = STORE_PAGE_SIZE);
                     cx.notify();
                 }
             })
@@ -1654,6 +1667,7 @@ impl Root {
         let raw_query = search_ed.read(cx).text().trim().to_owned();
         let query = raw_query.to_lowercase();
         let active_filter = UI_STATE.with(|s| s.borrow().store_filter);
+        let visible_limit = UI_STATE.with(|s| s.borrow().store_visible_limit.max(STORE_PAGE_SIZE));
         let (all_entries, loading, store_err) = themes::store_snapshot();
         let local_files: HashSet<String> = themes::local_themes_snapshot()
             .into_iter()
@@ -1661,7 +1675,7 @@ impl Root {
             .collect();
         let installing = UI_STATE.with(|s| s.borrow().installing_ids.clone());
 
-        let filtered: Vec<StoreEntry> = all_entries
+        let mut filtered: Vec<StoreEntry> = all_entries
             .into_iter()
             .filter(|e| active_filter.matches(e.source))
             .filter(|e| {
@@ -1673,10 +1687,16 @@ impl Root {
                     || e.description.to_lowercase().contains(&query)
                     || e.tags.iter().any(|t| t.to_lowercase().contains(&query))
             })
-            .take(40)
             .collect();
+        if active_filter == StoreFilter::All {
+            // Put themes with real preview screenshots ahead of un-previewed themes and GitHub OG cards.
+            filtered.sort_by_key(|entry| std::cmp::Reverse(entry.has_real_preview()));
+        }
+        let total_filtered = filtered.len();
+        let filtered: Vec<StoreEntry> = filtered.into_iter().take(visible_limit).collect();
 
         let query_for_gh = raw_query.clone();
+        let query_for_more = raw_query.clone();
         let search_row = div()
             .flex()
             .flex_wrap()
@@ -1697,7 +1717,11 @@ impl Root {
             .child(
                 small_btn("themes-gh-search", "Search GitHub", ButtonKind::Primary).on_click(
                     cx.listener(move |this, _, _, cx| {
-                        UI_STATE.with(|s| s.borrow_mut().store_filter = StoreFilter::GitHub);
+                        UI_STATE.with(|s| {
+                            let mut st = s.borrow_mut();
+                            st.store_filter = StoreFilter::GitHub;
+                            st.store_visible_limit = STORE_PAGE_SIZE;
+                        });
                         if themes::mark_github_loading(true) {
                             let _ = this.requests.send(Request::PluginFetchBytes {
                                 key: GITHUB_FETCH_KEY.to_owned(),
@@ -1754,7 +1778,13 @@ impl Root {
                         color("--text-muted")
                     })
                     .on_click(cx.listener(move |_, _, _, cx| {
-                        UI_STATE.with(|s| s.borrow_mut().store_filter = flt);
+                        UI_STATE.with(|s| {
+                            let mut st = s.borrow_mut();
+                            if st.store_filter != flt {
+                                st.store_filter = flt;
+                                st.store_visible_limit = STORE_PAGE_SIZE;
+                            }
+                        });
                         cx.notify();
                     }))
                     .child(flt.label())
@@ -1843,6 +1873,7 @@ impl Root {
         }
 
         let mut grid = div().flex().flex_col().gap(px(10.));
+        let shown_count = filtered.len();
         for entry in filtered {
             let slug = entry.id.clone();
             let dl_url = entry.download_url.clone();
@@ -2083,6 +2114,49 @@ impl Root {
             grid = grid.child(card);
         }
         out.push(grid.into_any_element());
+        let (gh_page, gh_has_more, gh_loading) = themes::github_pagination();
+        let can_fetch_gh_more = active_filter == StoreFilter::GitHub && gh_has_more;
+        if total_filtered > shown_count || can_fetch_gh_more {
+            let label = if gh_loading && total_filtered <= shown_count {
+                "Loading more...".to_owned()
+            } else if total_filtered > shown_count {
+                format!("Load more (showing {shown_count} of {total_filtered})")
+            } else {
+                format!("Load more from GitHub (showing {shown_count})")
+            };
+            let has_local_more = total_filtered > shown_count;
+            let next_page = gh_page.saturating_add(1);
+            out.push(
+                div()
+                    .flex()
+                    .justify_center()
+                    .pt(px(4.))
+                    .child(
+                        small_btn("themes-store-load-more", label, ButtonKind::Secondary).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                UI_STATE.with(|s| {
+                                    s.borrow_mut().store_visible_limit =
+                                        shown_count.saturating_add(STORE_PAGE_SIZE);
+                                });
+                                if !has_local_more
+                                    && can_fetch_gh_more
+                                    && themes::mark_github_loading(true)
+                                {
+                                    let _ = this.requests.send(Request::PluginFetchBytes {
+                                        key: format!("{GITHUB_PAGE_FETCH_PREFIX}{next_page}"),
+                                        url: themes::github_search_url_page(
+                                            (!query_for_more.is_empty()).then_some(query_for_more.as_str()),
+                                            next_page,
+                                        ),
+                                    });
+                                }
+                                cx.notify();
+                            }),
+                        ),
+                    )
+                    .into_any_element(),
+            );
+        }
         out
     }
 

@@ -170,6 +170,15 @@ pub struct StoreEntry {
     pub stars: u64,
 }
 
+impl StoreEntry {
+    /// Returns `true` when `preview_url` points to a real theme preview rather than a GitHub OG card.
+    pub fn has_real_preview(&self) -> bool {
+        self.preview_url
+            .as_deref()
+            .is_some_and(|url| !url.starts_with("https://opengraph.githubassets.com/"))
+    }
+}
+
 /// Reuse the square until the stylesheet, base theme or image cache changes.
 #[derive(Clone)]
 pub(crate) enum HomeBackground {
@@ -301,6 +310,8 @@ struct ThemeRuntime {
     github_remote: Vec<StoreEntry>,
     github_loading: bool,
     github_error: Option<String>,
+    github_page: u32,
+    github_has_more: bool,
 }
 
 impl Default for ThemeRuntime {
@@ -330,6 +341,8 @@ impl Default for ThemeRuntime {
             github_remote: Vec::new(),
             github_loading: false,
             github_error: None,
+            github_page: 1,
+            github_has_more: false,
         }
     }
 }
@@ -1710,9 +1723,18 @@ fn apply_backdrop_overrides(
 }
 
 pub fn github_search_url(query: &str) -> String {
-    let trimmed = query.trim();
+    github_search_url_page(Some(query), 1)
+}
+
+pub fn github_search_url_page(query: Option<&str>, page: u32) -> String {
+    let page = page.max(1);
+    let trimmed = query.map(str::trim).unwrap_or("");
     if trimmed.is_empty() {
-        return GITHUB_STORE_URL.to_owned();
+        return if page == 1 {
+            GITHUB_STORE_URL.to_owned()
+        } else {
+            format!("{GITHUB_STORE_URL}&page={page}")
+        };
     }
     let mut encoded = String::with_capacity(trimmed.len());
     for byte in trimmed.as_bytes() {
@@ -1726,7 +1748,7 @@ pub fn github_search_url(query: &str) -> String {
         }
     }
     format!(
-        "https://api.github.com/search/repositories?q={encoded}+topic:betterdiscord-theme&sort=stars&order=desc&per_page=30"
+        "https://api.github.com/search/repositories?q={encoded}+topic:betterdiscord-theme&sort=stars&order=desc&per_page=30&page={page}"
     )
 }
 
@@ -1816,8 +1838,15 @@ pub fn handle_thumbnail_fetched(url: &str, bytes: Option<&[u8]>) {
         let mut rt = lock_rt();
         rt.thumb_in_flight.remove(url);
         rt.thumb_failed.remove(url);
-        if rt.thumb_cache.len() >= 48 {
-            rt.thumb_cache.clear();
+        if !rt.thumb_cache.contains_key(url) {
+            while rt.thumb_cache.len() >= 96 {
+                let Some(oldest) = rt.thumb_order.pop_front() else {
+                    rt.thumb_cache.clear();
+                    break;
+                };
+                rt.thumb_cache.remove(&oldest);
+            }
+            rt.thumb_order.push_back(url.to_owned());
         }
         rt.thumb_cache.insert(url.to_owned(), rendered);
     } else {
@@ -2237,7 +2266,17 @@ pub fn apply_store_catalog_response(bytes: Option<&[u8]>, err: Option<&str>) {
     }
 }
 
+pub fn github_pagination() -> (u32, bool, bool) {
+    let rt = lock_rt();
+    (rt.github_page.max(1), rt.github_has_more, rt.github_loading)
+}
+
 pub fn apply_github_catalog_response(bytes: Option<&[u8]>, err: Option<&str>) {
+    append_github_catalog_response(bytes, err, 1);
+}
+
+pub fn append_github_catalog_response(bytes: Option<&[u8]>, err: Option<&str>, page: u32) {
+    let page = page.max(1);
     let mut rt = lock_rt();
     rt.github_loading = false;
     let Some(data) = bytes else {
@@ -2249,7 +2288,20 @@ pub fn apply_github_catalog_response(bytes: Option<&[u8]>, err: Option<&str>) {
     };
     match parse_github_store_json(data) {
         Ok(entries) => {
-            rt.github_remote = entries;
+            let has_more = entries.len() >= 30;
+            if page == 1 {
+                rt.github_remote = entries;
+            } else {
+                let mut seen: HashSet<String> =
+                    rt.github_remote.iter().map(|e| e.id.clone()).collect();
+                for entry in entries {
+                    if seen.insert(entry.id.clone()) {
+                        rt.github_remote.push(entry);
+                    }
+                }
+            }
+            rt.github_page = page;
+            rt.github_has_more = has_more;
             rt.github_error = None;
         }
         Err(e) => {
@@ -2576,5 +2628,28 @@ mod tests {
             1.0,
         );
         assert_eq!((zoomed.width(), zoomed.height()), (50, 50));
+    }
+
+    #[test]
+    fn store_entry_has_real_preview_distinguishes_screenshots_from_og_cards() {
+        let mk = |preview: Option<&str>| StoreEntry {
+            id: "t".into(),
+            name: "T".into(),
+            author: "A".into(),
+            version: "1.0".into(),
+            description: String::new(),
+            download_url: "https://example.com/t.theme.css".into(),
+            preview_url: preview.map(str::to_owned),
+            repo: None,
+            default_branch: None,
+            tags: Vec::new(),
+            curated: false,
+            source: StoreSource::BetterDiscord,
+            downloads: 0,
+            stars: 0,
+        };
+        assert!(mk(Some("https://betterdiscord.app/image/1234.png")).has_real_preview());
+        assert!(!mk(None).has_real_preview());
+        assert!(!mk(Some("https://opengraph.githubassets.com/1/catppuccin/discord")).has_real_preview());
     }
 }
