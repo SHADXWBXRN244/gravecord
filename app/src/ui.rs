@@ -717,7 +717,21 @@ fn horizontal_rail() -> Option<dc_themes::layout::HorizontalServerList> {
     if THEME_OVERRIDES_SUSPENDED.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
-    crate::themes::horizontal_server_list(theme())
+    thread_local! {
+        static CACHE: std::cell::Cell<Option<(u64, Theme, Option<dc_themes::layout::HorizontalServerList>)>> =
+            const { std::cell::Cell::new(None) };
+    }
+    let gen = crate::themes::generation();
+    let current_theme = theme();
+    if let Some((cached_gen, cached_theme, cached_rail)) = CACHE.with(|c| c.get())
+        && cached_gen == gen
+        && cached_theme == current_theme
+    {
+        return cached_rail;
+    }
+    let rail = crate::themes::horizontal_server_list(current_theme);
+    CACHE.with(|c| c.set(Some((gen, current_theme, rail))));
+    rail
 }
 
 /// Space occupied by a horizontal rail in the row above or below the sidebar.

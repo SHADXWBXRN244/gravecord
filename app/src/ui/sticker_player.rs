@@ -683,6 +683,11 @@ impl Cache {
         self.drop_idle_arts(now);
     }
 
+    /// Drains retired frames buffered during blur/trim so memory release can drop them without waiting for a render.
+    pub(super) fn take_retired(&mut self) -> Vec<Arc<RenderImage>> {
+        std::mem::take(&mut self.retired)
+    }
+
     /// Whether a redraw timer for `deadline` has to be started (an earlier one replaces a later one).
     fn schedule(&mut self, deadline: Instant) -> Option<u64> {
         if self.deadline.is_none_or(|old| deadline < old) {

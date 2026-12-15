@@ -950,7 +950,14 @@ impl Root {
                         crate::lottie::release_prepared();
                     }
                     let now = std::time::Instant::now();
-                    self.sticker_ui.player.borrow_mut().trim_idle(now);
+                    let retired_stickers = {
+                        let mut player = self.sticker_ui.player.borrow_mut();
+                        player.trim_idle(now);
+                        player.take_retired()
+                    };
+                    for image in retired_stickers {
+                        cx.drop_image(image, None);
+                    }
                     self.profile_effects.borrow_mut().trim_idle(now);
                 }
                 (
