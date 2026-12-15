@@ -4,7 +4,7 @@
 //! `OUT_DIR` and compile it with the rest of their resources.
 
 /// The repository the binaries are built from.
-pub const REPOSITORY: &str = "https://github.com/SHADXWBXRN244/gravecord";
+pub const REPOSITORY: &str = "https://github.com/SHADXWBXRN244/shadowcord";
 pub const PRODUCT: &str = "Shadowcord";
 pub const COPYRIGHT: &str =
     "Copyright (C) Shadowcord contributors. Licensed under GPL-3.0-or-later.";

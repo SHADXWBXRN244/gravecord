@@ -7,11 +7,11 @@
 **Самостоятельный нативный клиент Discord для Windows на Rust (GPUI) со встроенным SOCKS5/HTTP-прокси, 328 локализованными плагинами и селективной оптимизацией памяти.**<br>
 Без Electron, Chromium и Node.js в основном интерфейсе, без DLL-инжекторов (Droute / MinHook) и с мгновенным запуском.
 
-<a href="https://github.com/SHADXWBXRN244/gravecord/releases/latest"><img src="https://img.shields.io/badge/Скачать%20для%20Windows-5865F2?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать Shadowcord для Windows"></a>
+<a href="https://github.com/SHADXWBXRN244/shadowcord/releases/latest"><img src="https://img.shields.io/badge/Скачать%20для%20Windows-5865F2?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать Shadowcord для Windows"></a>
 <a href="https://t.me/clear_hub"><img src="https://img.shields.io/badge/Telegram-%40clear__hub-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram @clear_hub"></a>
 
-![Release](https://img.shields.io/github/v/release/SHADXWBXRN244/gravecord?style=flat-square&label=релиз&color=5865F2)
-![Downloads](https://img.shields.io/github/downloads/SHADXWBXRN244/gravecord/total?style=flat-square&label=скачиваний&color=2b2b2b)
+![Release](https://img.shields.io/github/v/release/SHADXWBXRN244/shadowcord?style=flat-square&label=релиз&color=5865F2)
+![Downloads](https://img.shields.io/github/downloads/SHADXWBXRN244/shadowcord/total?style=flat-square&label=скачиваний&color=2b2b2b)
 ![Platform](https://img.shields.io/badge/платформа-Windows%2010%20%2F%2011-2b2b2b?style=flat-square)
 ![Built with](https://img.shields.io/badge/Rust%20%2B%20GPUI-2b2b2b?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/лицензия-GPL--3.0--or--later-2b2b2b?style=flat-square)
@@ -67,7 +67,7 @@
 
 ## Установка
 
-Скачайте нужную сборку со страницы [**Releases**](https://github.com/SHADXWBXRN244/gravecord/releases/latest) или следите за анонсами в [**Telegram @clear_hub**](https://t.me/clear_hub):
+Скачайте нужную сборку со страницы [**Releases**](https://github.com/SHADXWBXRN244/shadowcord/releases/latest) или следите за анонсами в [**Telegram @clear_hub**](https://t.me/clear_hub):
 
 1. **Установщик (`shadowcord-setup.exe`)** — стандартная установка на Windows с автоматическими обновлениями (проверяются Ed25519-подписью).
 2. **Портативная версия (`shadowcord-portable.zip`)** — распакуйте в любую папку и запускайте `shadowcord.exe` (рядом должна находиться папка `app`).
@@ -97,8 +97,8 @@
 Требования: Windows 10/11 x64, Rust, Visual Studio Build Tools (MSVC + Windows SDK), LLVM (`LIBCLANG_PATH`), NASM и Git.
 
 ```powershell
-git clone https://github.com/SHADXWBXRN244/gravecord.git
-cd gravecord
+git clone https://github.com/SHADXWBXRN244/shadowcord.git
+cd shadowcord
 
 git clone https://github.com/zed-industries/zed vendor/zed
 git -C vendor/zed checkout b5cd310b3b54dfc659fcc06453e6358843dfe216

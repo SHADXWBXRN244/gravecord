@@ -924,24 +924,24 @@ impl Root {
             data::KIND_PROFILE_FRAME | data::KIND_PROFILE_EFFECT => {
                 let card_w = size * 0.88;
                 let card_h = size * 0.66;
-                let frame_art: Vec<_> = if resolved.kind == data::KIND_PROFILE_FRAME {
-                    item.map(|it| {
-                        it.layers
-                            .iter()
-                            .map(|layer| {
-                                format!(
-                                    "https://cdn.discordapp.com/media/v1/collectibles-shop/{}/{layer}/static",
-                                    it.sku_id
-                                )
-                            })
-                            .collect::<Vec<_>>()
-                    })
-                    .unwrap_or_default()
-                    .iter()
-                    .filter_map(|url| self.shop_img(url))
-                    .collect()
+                let frame_sku = item
+                    .map(|it| it.sku_id.clone())
+                    .unwrap_or_else(|| resolved.sku_id.clone());
+                let (frame_back, frame_front) = if resolved.kind == data::KIND_PROFILE_FRAME {
+                    self.request_frame_product(&frame_sku);
+                    self.frame_of_sku(&frame_sku)
+                        .map(|parsed| {
+                            self.frame_layers(
+                                &parsed,
+                                card_w,
+                                Some(card_h),
+                                crate::ui::profile_frames::FrameSurface::Preview,
+                                size,
+                            )
+                        })
+                        .unwrap_or_default()
                 } else {
-                    Vec::new()
+                    (Vec::new(), Vec::new())
                 };
                 let effect_sku = item
                     .and_then(|it| it.sku_id.parse::<u64>().ok())
@@ -977,57 +977,56 @@ impl Root {
                             .relative()
                             .w(px(card_w))
                             .h(px(card_h))
-                            .rounded(px(8.))
-                            .overflow_hidden()
-                            .border_1()
-                            .border_color(color("--border-subtle"))
-                            .bg(color("--background-surface-high"))
+                            .children(frame_back)
                             .child(
                                 div()
-                                    .h(px(card_h * 0.44))
-                                    .w_full()
                                     .relative()
-                                    .overflow_hidden()
-                                    .bg(holder_banner_fill)
-                                    .children(holder_banner_img.map(|image| {
-                                        img(image)
-                                            .size_full()
-                                            .object_fit(gpui::ObjectFit::Cover)
-                                    })),
-                            )
-                            .child(
-                                div()
-                                    .absolute()
-                                    .left(px(10.))
-                                    .top(px(card_h * 0.24))
-                                    .p(px(3.))
-                                    .rounded_full()
-                                    .bg(color("--background-surface-high"))
-                                    .child(avatar_circle(size * 0.22, &display_name)),
-                            )
-                            .when(!display_name.is_empty(), |card| {
-                                card.child(
-                                    div()
-                                        .absolute()
-                                        .left(px(12.))
-                                        .bottom(px(10.))
-                                        .right(px(12.))
-                                        .child(
-                                            text(13., 16., 700., "--text-strong")
-                                                .truncate()
-                                                .child(display_name),
-                                        ),
-                                )
-                            })
-                            .children(effect)
-                            .children(frame_art.into_iter().map(|art| {
-                                img(art)
-                                    .absolute()
-                                    .top_0()
-                                    .left_0()
                                     .size_full()
-                                    .object_fit(gpui::ObjectFit::Cover)
-                            })),
+                                    .rounded(px(8.))
+                                    .overflow_hidden()
+                                    .border_1()
+                                    .border_color(color("--border-subtle"))
+                                    .bg(color("--background-surface-high"))
+                                    .child(
+                                        div()
+                                            .h(px(card_h * 0.44))
+                                            .w_full()
+                                            .relative()
+                                            .overflow_hidden()
+                                            .bg(holder_banner_fill)
+                                            .children(holder_banner_img.map(|image| {
+                                                img(image)
+                                                    .size_full()
+                                                    .object_fit(gpui::ObjectFit::Cover)
+                                            })),
+                                    )
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .left(px(10.))
+                                            .top(px(card_h * 0.24))
+                                            .p(px(3.))
+                                            .rounded_full()
+                                            .bg(color("--background-surface-high"))
+                                            .child(avatar_circle(size * 0.22, &display_name)),
+                                    )
+                                    .when(!display_name.is_empty(), |card| {
+                                        card.child(
+                                            div()
+                                                .absolute()
+                                                .left(px(12.))
+                                                .bottom(px(10.))
+                                                .right(px(12.))
+                                                .child(
+                                                    text(13., 16., 700., "--text-strong")
+                                                        .truncate()
+                                                        .child(display_name),
+                                                ),
+                                        )
+                                    })
+                                    .children(effect),
+                            )
+                            .children(frame_front),
                     )
                     .into_any_element()
             }

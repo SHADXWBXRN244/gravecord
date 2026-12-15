@@ -1287,26 +1287,26 @@ impl Root {
         if orb_badge_shown {
             badge_art.extend(self.shop_img_box(data::ORB_BADGE_PNG, 32., 32.));
         }
-        let frame_art: Vec<_> = if kind == data::KIND_PROFILE_FRAME {
-            view.items
-                .first()
-                .map(|item| {
-                    item.layers
-                        .iter()
-                        .map(|layer| {
-                            format!(
-                                "https://cdn.discordapp.com/media/v1/collectibles-shop/{}/{layer}/static",
-                                item.sku_id
-                            )
-                        })
-                        .collect::<Vec<_>>()
+        let frame_sku = view
+            .items
+            .first()
+            .map(|item| item.sku_id.clone())
+            .unwrap_or_else(|| view.sku_id.clone());
+        let (frame_back, frame_front) = if kind == data::KIND_PROFILE_FRAME {
+            self.request_frame_product(&frame_sku);
+            self.frame_of_sku(&frame_sku)
+                .map(|parsed| {
+                    self.frame_layers(
+                        &parsed,
+                        302.,
+                        Some(224.),
+                        crate::ui::profile_frames::FrameSurface::Preview,
+                        900.,
+                    )
                 })
                 .unwrap_or_default()
-                .iter()
-                .filter_map(|url| self.shop_img_box(url, 302., 224.))
-                .collect()
         } else {
-            Vec::new()
+            (Vec::new(), Vec::new())
         };
         let effect_sku = view
             .items
@@ -1436,30 +1436,35 @@ impl Root {
             .flex_none()
             .w(px(302.))
             .h(px(224.))
-            .rounded(px(8.))
-            .p(px(if themed { 2. } else { 0. }))
-            .bg(linear_gradient(
-                180.,
-                linear_color_stop(surface_top, 0.),
-                linear_color_stop(surface_bottom, 1.),
-            ))
-            .shadow(vec![BoxShadow {
-                color: gpui::hsla(0., 0., 0., 0.35),
-                offset: point(px(0.), px(8.)),
-                blur_radius: px(20.),
-                spread_radius: px(0.),
-                inset: false,
-            }])
+            .children(frame_back)
             .child(
                 div()
                     .relative()
                     .size_full()
-                    .rounded(px(if themed { 6. } else { 8. }))
-                    .overflow_hidden()
-                    .when(!themed, |card| {
-                        card.border_1().border_color(color("--border-subtle"))
-                    })
-                    .bg(surface_overlay)
+                    .rounded(px(8.))
+                    .p(px(if themed { 2. } else { 0. }))
+                    .bg(linear_gradient(
+                        180.,
+                        linear_color_stop(surface_top, 0.),
+                        linear_color_stop(surface_bottom, 1.),
+                    ))
+                    .shadow(vec![BoxShadow {
+                        color: gpui::hsla(0., 0., 0., 0.35),
+                        offset: point(px(0.), px(8.)),
+                        blur_radius: px(20.),
+                        spread_radius: px(0.),
+                        inset: false,
+                    }])
+                    .child(
+                        div()
+                            .relative()
+                            .size_full()
+                            .rounded(px(if themed { 6. } else { 8. }))
+                            .overflow_hidden()
+                            .when(!themed, |card| {
+                                card.border_1().border_color(color("--border-subtle"))
+                            })
+                            .bg(surface_overlay)
                     .child(
                         div()
                             .h(px(105.))
@@ -1528,16 +1533,9 @@ impl Root {
                                     })),
                             ),
                     )
-                    .children(effect)
-                    .children(frame_art.into_iter().map(|art| {
-                        img(art)
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size_full()
-                            .object_fit(ObjectFit::Cover)
-                    })),
-            );
+                    .children(effect),
+            )
+            .children(frame_front);
         let chat_shown = kind == data::KIND_AVATAR_DECORATION;
         let now = chrono::Local::now();
         let chat_time = crate::ui::timestamps::header_time(now, now);

@@ -112,6 +112,7 @@ jobs:
           $zipOut = Join-Path $PWD "shadowcord-portable.zip"
           Compress-Archive -Path (Join-Path $dist "shadowcord.exe"), (Join-Path $dist "app") -DestinationPath $zipOut -CompressionLevel Optimal
           Copy-Item (Join-Path $dist "shadowcord-setup.exe") (Join-Path $PWD "shadowcord-setup.exe") -Force
+          Copy-Item (Join-Path $dist "shadowcord-setup.exe") (Join-Path $PWD "gravecord-setup.exe") -Force
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -124,5 +125,6 @@ jobs:
             > **Важно:** Автообновления приходят **только на прямую установку** (`shadowcord-setup.exe`). На portable-версию (`shadowcord-portable.zip`) автообновления не приходят.
           files: |
             shadowcord-setup.exe
+            gravecord-setup.exe
             shadowcord-portable.zip
           generate_release_notes: true

@@ -532,7 +532,63 @@ impl Root {
                     cx,
                 )
             }
-            data::KIND_PROFILE_EFFECT | data::KIND_PROFILE_FRAME => {
+            data::KIND_PROFILE_FRAME => {
+                let frame_sku = item
+                    .map(|item| item.sku_id.clone())
+                    .unwrap_or_else(|| product.sku_id.clone());
+                self.request_frame_product(&frame_sku);
+                let footer_pb = if no_footer_pad {
+                    0.
+                } else {
+                    56. * (size / 242.)
+                };
+                let card_w = (size * 0.56).round();
+                let card_h = (size * 0.52).round();
+                let (frame_back, frame_front) = self
+                    .frame_of_sku(&frame_sku)
+                    .map(|parsed| {
+                        self.frame_layers(
+                            &parsed,
+                            card_w,
+                            Some(card_h),
+                            crate::ui::profile_frames::FrameSurface::Preview,
+                            size,
+                        )
+                    })
+                    .unwrap_or_default();
+                let mock = self.shop_cover_at(Some(PROFILE_MOCK), card_w, card_h, (0.5, 0.));
+                let frame_label = item.map(|item| frame_preview_label(&item.label));
+                div()
+                    .id(gpui::SharedString::from(format!(
+                        "shop-card-preview-{}",
+                        product.sku_id
+                    )))
+                    .when_some(frame_label, |preview, label| preview.aria_label(label))
+                    .size_full()
+                    .when(footer_pb > 0., |el| el.pb(px(footer_pb)))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .relative()
+                            .w(px(card_w))
+                            .h(px(card_h))
+                            .children(frame_back)
+                            .child(
+                                div()
+                                    .relative()
+                                    .size_full()
+                                    .rounded(px(8.))
+                                    .overflow_hidden()
+                                    .bg(color("--background-surface-high"))
+                                    .children(mock),
+                            )
+                            .children(frame_front),
+                    )
+                    .into_any_element()
+            }
+            data::KIND_PROFILE_EFFECT => {
                 // `preview_lG0NAh`: the profile mock covering the card from its top.
                 let mock = self.shop_cover_at(Some(PROFILE_MOCK), size, size, (0.5, 0.));
                 let mut urls: Vec<String> = Vec::new();
@@ -550,24 +606,21 @@ impl Root {
                 let effect_sku = item
                     .and_then(|item| item.sku_id.parse::<u64>().ok())
                     .or_else(|| product.sku_id.parse::<u64>().ok());
-                let effect = (product.kind == data::KIND_PROFILE_EFFECT)
-                    .then_some(effect_sku)
-                    .flatten()
-                    .and_then(|sku| {
-                        let mut surface_cfg = crate::ui::profile_effects::Surface::shop_preview(
-                            size, hovering, false,
-                        );
-                        if surface == "card" {
-                            surface_cfg = surface_cfg.without_intro_delay();
-                        }
-                        self.profile_effect_layer(
-                            &format!("shop-{surface}-{sku}"),
-                            sku,
-                            surface_cfg,
-                            window,
-                            cx,
-                        )
-                    });
+                let effect = effect_sku.and_then(|sku| {
+                    let mut surface_cfg = crate::ui::profile_effects::Surface::shop_preview(
+                        size, hovering, false,
+                    );
+                    if surface == "card" {
+                        surface_cfg = surface_cfg.without_intro_delay();
+                    }
+                    self.profile_effect_layer(
+                        &format!("shop-{surface}-{sku}"),
+                        sku,
+                        surface_cfg,
+                        window,
+                        cx,
+                    )
+                });
                 let layers: Vec<_> = if effect.is_some() {
                     Vec::new()
                 } else {
@@ -575,16 +628,11 @@ impl Root {
                         .filter_map(|url| self.shop_img_box(url, size, size))
                         .collect()
                 };
-                // Module 395744 on a frame (`role: img`): "Profile Frame Preview: {label}".
-                let frame_label = (product.kind == data::KIND_PROFILE_FRAME)
-                    .then(|| item.map(|item| frame_preview_label(&item.label)))
-                    .flatten();
                 div()
                     .id(gpui::SharedString::from(format!(
                         "shop-card-preview-{}",
                         product.sku_id
                     )))
-                    .when_some(frame_label, |preview, label| preview.aria_label(label))
                     .relative()
                     .size_full()
                     .overflow_hidden()
