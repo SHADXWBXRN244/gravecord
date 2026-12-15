@@ -3190,6 +3190,7 @@ impl Root {
                 if self.expand_voice_batch(&name, &data, cx) {
                     return;
                 }
+                self.forget_deleted_reply(&name, &data);
                 // Not in the pinned client: the deleted row's ghost (`departure.rs`) holds the event while it runs.
                 if name == "MESSAGE_DELETE" && self.hold_message_delete(&data, cx) {
                     return;
@@ -8784,11 +8785,7 @@ impl Root {
             && self.fake_nitro_apng(sticker)
             && self.fake_nitro_can_attach()
         {
-            let ping = self.reply_ping;
-            let reply = self
-                .replying
-                .take()
-                .map(|message| (self.guild, message.id, ping));
+            let reply = self.take_channel_reply(channel);
             let files = self
                 .pending_files
                 .drain(..)
@@ -8813,11 +8810,9 @@ impl Root {
             self.replying = None;
             return;
         }
-        let ping = self.reply_ping;
         let reply = self
-            .replying
-            .take()
-            .map(|message| (self.guild, message.id, ping));
+            .channel
+            .and_then(|channel| self.take_channel_reply(channel));
         let files = self
             .pending_files
             .drain(..)
@@ -8855,6 +8850,7 @@ impl Root {
         if self.begin_thread_reply(&message, window, cx) {
             return;
         }
+        self.sync_channel_reply();
         self.replying = Some(message);
         self.reply_ping = true;
         window.focus(&self.composer.read(cx).focus_handle(cx), cx);
