@@ -645,21 +645,20 @@ impl Receivers {
         wants
     }
 
-    /// Op 15 wants while remote video decoding is paused (window hidden/minimized past offscreen grace).
-    /// Keeps `any = 100` so Discord's SFU never unsubscribes incoming voice audio SSRCs, and explicitly
-    /// zeroes only known remote video SSRCs (and all their simulcast layers).
-    pub(crate) fn paused_camera_wants(&self) -> super::camera_wants::Wants {
-        let mut overrides = std::collections::BTreeMap::new();
+    /// The media wildcard also covers speech. Pause only advertised camera
+    /// SSRCs, including every simulcast layer, while the view is hidden.
+    pub(crate) fn offscreen_camera_wants(&self) -> super::camera_wants::Wants {
+        let mut wants = super::camera_wants::Wants {
+            any: 100,
+            ..Default::default()
+        };
         for source in &self.sources {
-            overrides.insert(source.ssrc, 0);
+            wants.overrides.insert(source.ssrc, 0);
             for layer in &source.layers {
-                overrides.insert(layer.ssrc, 0);
+                wants.overrides.insert(layer.ssrc, 0);
             }
         }
-        super::camera_wants::Wants {
-            any: 100,
-            overrides,
-        }
+        wants
     }
 
     /// One accepted source per user, excluding audio and RTX.
@@ -1678,6 +1677,45 @@ mod tests {
     }
 
     #[test]
+    fn hiding_a_call_keeps_voice_and_only_pauses_camera_layers() {
+        let mut receivers = Receivers::default();
+        let initial = receivers.offscreen_camera_wants();
+        assert_eq!(initial.any, 100);
+        assert!(initial.overrides.is_empty());
+        let announced = camera_announcement(42, &[(130, 134, 50, true), (150, 152, 100, true)]);
+        receivers
+            .announce_camera(&announced, |_| panic!("unexpected reset"))
+            .unwrap();
+        let hidden = receivers.offscreen_camera_wants();
+        assert_eq!(hidden.level(410), 100);
+        let wire = crate::signal::camera_sink_wants(&hidden);
+        let json: serde_json::Value = serde_json::from_str(&wire).unwrap();
+        assert_eq!(json["op"], 15);
+        assert_eq!(
+            json["d"],
+            serde_json::json!({"any": 100, "130": 0, "150": 0})
+        );
+        let mut resets = Vec::new();
+        receivers.apply_camera_wants(&hidden, |id| resets.push(id));
+        assert_eq!(resets, [42]);
+        // A second camera starts after the grace period.
+        receivers.announce(43, 180, 181).unwrap();
+        let hidden = receivers.offscreen_camera_wants();
+        assert_eq!(hidden.level(180), 0);
+        assert!(!hidden.overrides.contains_key(&181));
+        receivers.apply_camera_wants(&hidden, |id| resets.push(id));
+        receivers.apply_camera_wants(&hidden, |_| panic!("unchanged view"));
+        assert_eq!(resets, [42, 43]);
+        let mut prefs = super::super::camera_wants::Preferences::default();
+        prefs.disabled.insert(43);
+        let visible = receivers.camera_wants(&prefs);
+        assert_eq!(visible.level(180), 0);
+        assert_eq!(visible.level(150), 100);
+        receivers.apply_camera_wants(&visible, |_| panic!("same layer"));
+        assert!(receivers.accept(42, true));
+    }
+
+    #[test]
     fn a_camera_uses_one_matching_layer_and_can_move_between_grid_focus_and_hidden() {
         let mut receivers = Receivers::default();
         let announced = camera_announcement(42, &[(130, 134, 50, true), (150, 152, 100, true)]);
@@ -1747,27 +1785,6 @@ mod tests {
             .unwrap();
         assert!(receivers.source_of(42).is_none());
         assert!(receivers.camera_wants(&prefs).overrides.is_empty());
-    }
-
-    #[test]
-    fn paused_camera_wants_keeps_any_100_and_zeroes_only_video_ssrcs() {
-        let mut receivers = Receivers::default();
-        let empty = receivers.paused_camera_wants();
-        assert_eq!(empty.any, 100);
-        assert!(empty.overrides.is_empty());
-
-        let announced = camera_announcement(42, &[(130, 134, 50, true), (150, 152, 100, true)]);
-        receivers
-            .announce_camera(&announced, |_| panic!("unexpected reset"))
-            .unwrap();
-        receivers.announce(43, 180, 181).unwrap();
-
-        let paused = receivers.paused_camera_wants();
-        assert_eq!(paused.any, 100);
-        assert_eq!(
-            paused.overrides,
-            std::collections::BTreeMap::from([(130, 0), (150, 0), (180, 0)])
-        );
     }
 
     #[test]
