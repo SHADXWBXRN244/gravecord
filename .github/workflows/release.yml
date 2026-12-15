@@ -114,6 +114,29 @@ jobs:
           Copy-Item (Join-Path $dist "shadowcord-setup.exe") (Join-Path $PWD "shadowcord-setup.exe") -Force
           Copy-Item (Join-Path $dist "shadowcord-setup.exe") (Join-Path $PWD "gravecord-setup.exe") -Force
 
+          $notesPath = Join-Path $PWD "release_notes.md"
+          $notesLines = [System.Collections.Generic.List[string]]::new()
+          $notesLines.Add('> **Важно:** Автообновления приходят **только на прямую установку** (`shadowcord-setup.exe`). На portable-версию (`shadowcord-portable.zip`) автообновления не приходят.')
+          $notesLines.Add("")
+          $notesLines.Add("### Изменения / Changes")
+          $prevTag = ""
+          if ($isNightly) {
+            $cand = (git describe --tags --abbrev=0 --match "v*" HEAD^ 2>$null)
+            if ($cand) { $prevTag = $cand.Trim() }
+          } else {
+            $cand = (git describe --tags --abbrev=0 --match "v*" "$tag^" 2>$null)
+            if (-not $cand) { $cand = (git describe --tags --abbrev=0 --match "v*" HEAD^ 2>$null) }
+            if ($cand) { $prevTag = $cand.Trim() }
+          }
+          $commits = if ($prevTag) { git log "$prevTag..HEAD" --no-merges --format="- %s (%h)" 2>$null } else { git log -n 20 --no-merges --format="- %s (%h)" 2>$null }
+          if (-not $commits) { $commits = git log -n 15 --no-merges --format="- %s (%h)" 2>$null }
+          foreach ($line in $commits) {
+            if (-not [string]::IsNullOrWhiteSpace($line)) {
+              $notesLines.Add($line)
+            }
+          }
+          [System.IO.File]::WriteAllLines($notesPath, $notesLines, [System.Text.UTF8Encoding]::new($false))
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -121,10 +144,8 @@ jobs:
           name: ${{ steps.package.outputs.release_name }}
           prerelease: ${{ contains(inputs.tag || github.ref_name, 'nightly') }}
           make_latest: ${{ contains(inputs.tag || github.ref_name, 'nightly') && 'false' || 'true' }}
-          body: |
-            > **Важно:** Автообновления приходят **только на прямую установку** (`shadowcord-setup.exe`). На portable-версию (`shadowcord-portable.zip`) автообновления не приходят.
+          body_path: release_notes.md
           files: |
             shadowcord-setup.exe
             gravecord-setup.exe
             shadowcord-portable.zip
-          generate_release_notes: true

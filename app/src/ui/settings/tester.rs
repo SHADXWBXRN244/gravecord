@@ -11,7 +11,10 @@ use super::render::radio_dot;
 use super::{ButtonKind, button, color, divider};
 use crate::ui::Root;
 use crate::updater::{self, Channel, State};
-use gpui::{AnyElement, ClipboardItem, Context, FontWeight, SharedString, div, prelude::*, px};
+use gpui::{
+    AnyElement, ClipboardItem, Context, FontWeight, InteractiveElement as _, MouseButton,
+    SharedString, StatefulInteractiveElement as _, div, prelude::*, px, rgba,
+};
 use std::path::{Path, PathBuf};
 
 /// Where testers open an issue: the update repository's new-issue page (`updater::repository`).
@@ -357,9 +360,13 @@ impl Root {
                             .child(label(name))
                             .child(subtle(about)),
                     )
-                    .on_click(cx.listener(move |_, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, _, cx| {
                         if updater::channel() != choice {
-                            updater::set_channel(choice);
+                            if choice == Channel::Nightly {
+                                this.confirm_nightly_switch = true;
+                            } else {
+                                updater::set_channel(choice);
+                            }
                         }
                         cx.notify();
                     }))
@@ -550,6 +557,198 @@ impl Root {
                 .children(keep)
                 .into_any_element(),
         ]
+    }
+
+    pub(in crate::ui) fn dismiss_nightly_guide(&mut self) -> bool {
+        if !self.nightly_guide_open {
+            return false;
+        }
+        self.nightly_guide_open = false;
+        crate::storage::set("shadowcordNightlyGuideSeen", serde_json::json!(true));
+        true
+    }
+
+    pub(in crate::ui) fn nightly_confirm_modal(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.confirm_nightly_switch {
+            return None;
+        }
+        let card = div()
+            .id("nightly-confirm-card")
+            .occlude()
+            .w(px(460.))
+            .max_w_full()
+            .rounded(px(12.))
+            .bg(color("--background-surface-high"))
+            .border_1()
+            .border_color(color("--border-subtle"))
+            .shadow(vec![crate::ui::shadow_high()])
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .p(px(20.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.))
+                    .child(label(tr(
+                        "Switch to Nightly builds?",
+                        "Перейти на канал Nightly?",
+                    )))
+                    .child(subtle(tr(
+                        "Nightly releases are built directly from the latest code and may contain unfinished features or new bugs. If anything breaks, please attach logs from Settings → Report a Bug (GitHub Issues or Telegram t.me/clear_hub).",
+                        "Ночные сборки (Nightly) выходят прямо из свежего кода и могут содержать нестабильные изменения или новые ошибки. Если что-то пойдёт не так, приложите логи из раздела «Настройки → Сообщить об ошибке» (GitHub Issues или Telegram t.me/clear_hub).",
+                    ))),
+            )
+            .child(
+                div()
+                    .px(px(20.))
+                    .py(px(14.))
+                    .bg(color("--background-base-lower"))
+                    .rounded_b(px(12.))
+                    .border_t_1()
+                    .border_color(color("--border-subtle"))
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(
+                        pressable(
+                            "nightly-confirm-cancel",
+                            tr("Cancel", "Отмена"),
+                            ButtonKind::Secondary,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.confirm_nightly_switch = false;
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        pressable(
+                            "nightly-confirm-accept",
+                            tr("Switch to Nightly", "Перейти на Nightly"),
+                            ButtonKind::Primary,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.confirm_nightly_switch = false;
+                            updater::set_channel(Channel::Nightly);
+                            cx.notify();
+                        })),
+                    ),
+            );
+
+        Some(
+            div()
+                .id("nightly-confirm-backdrop")
+                .occlude()
+                .absolute()
+                .inset_0()
+                .bg(rgba(0x000000b3))
+                .flex()
+                .items_center()
+                .justify_center()
+                .p(px(24.))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.confirm_nightly_switch = false;
+                    cx.notify();
+                }))
+                .child(card)
+                .into_any_element(),
+        )
+    }
+
+    pub(in crate::ui) fn nightly_guide_modal(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.nightly_guide_open {
+            return None;
+        }
+        let card = div()
+            .id("nightly-guide-card")
+            .occlude()
+            .w(px(480.))
+            .max_w_full()
+            .rounded(px(12.))
+            .bg(color("--background-surface-high"))
+            .border_1()
+            .border_color(color("--border-subtle"))
+            .shadow(vec![crate::ui::shadow_high()])
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .p(px(20.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.))
+                    .child(label(tr(
+                        "Welcome to Shadowcord Nightly",
+                        "Добро пожаловать в Shadowcord Nightly",
+                    )))
+                    .child(subtle(tr(
+                        "You are running a Nightly test build. If you hit a bug or crash, your diagnostic logs are saved automatically.",
+                        "Вы запустили тестовую сборку Nightly. Если столкнётесь с ошибкой или вылетом, диагностические логи уже сохраняются автоматически.",
+                    )))
+                    .child(subtle(tr(
+                        "Where to find logs: open Settings → Report a Bug. There you can open the app logs, crash log (panic.log), and voice logs folders or copy their paths.",
+                        "Где найти логи: откройте «Настройки → Сообщить об ошибке». Там есть кнопки для открытия папок с логами приложения, сбоев (panic.log) и голоса, а также копирования путей.",
+                    )))
+                    .child(subtle(tr(
+                        "How to send: attach the log files in GitHub Issues or send them to our Telegram channel (t.me/clear_hub). No passwords or tokens are logged.",
+                        "Как отправить: приложите файлы логов в GitHub Issues или отправьте их в наш Telegram-канал (t.me/clear_hub). Пароли и токены в логи не попадают.",
+                    ))),
+            )
+            .child(
+                div()
+                    .px(px(20.))
+                    .py(px(14.))
+                    .bg(color("--background-base-lower"))
+                    .rounded_b(px(12.))
+                    .border_t_1()
+                    .border_color(color("--border-subtle"))
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(
+                        pressable(
+                            "nightly-guide-report",
+                            tr("Open Report a Bug", "Открыть «Сообщить об ошибке»"),
+                            ButtonKind::Secondary,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.dismiss_nightly_guide();
+                            this.open_settings_page("report-a-bug", cx);
+                        })),
+                    )
+                    .child(
+                        pressable(
+                            "nightly-guide-ok",
+                            tr("Got it", "Понятно"),
+                            ButtonKind::Primary,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.dismiss_nightly_guide();
+                            cx.notify();
+                        })),
+                    ),
+            );
+
+        Some(
+            div()
+                .id("nightly-guide-backdrop")
+                .occlude()
+                .absolute()
+                .inset_0()
+                .bg(rgba(0x000000b3))
+                .flex()
+                .items_center()
+                .justify_center()
+                .p(px(24.))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.dismiss_nightly_guide();
+                    cx.notify();
+                }))
+                .child(card)
+                .into_any_element(),
+        )
     }
 }
 

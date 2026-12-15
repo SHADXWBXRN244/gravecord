@@ -2044,6 +2044,8 @@ pub struct Root {
     /// Native desktop navigation, scoped to the current account.
     desktop_tabs_enabled: bool,
     channel_tabs: desktop_tabs::ChannelTabsState,
+    pub(in crate::ui) confirm_nightly_switch: bool,
+    pub(in crate::ui) nightly_guide_open: bool,
     /// Module 698405 (`LurkerJoinPopout`): join-server CTA popout for lurked guilds.
     lurker_popout: Option<blocked::LurkerPopout>,
     /// Code blocks whose copy button was pressed (`code_copy`).
@@ -2760,6 +2762,13 @@ impl Root {
             hover_popout: Default::default(),
             desktop_tabs_enabled: desktop_tabs::preference(),
             channel_tabs: desktop_tabs::ChannelTabsState::default(),
+            confirm_nightly_switch: false,
+            nightly_guide_open: !cfg!(test)
+                && crate::updater::current_version().is_nightly()
+                && !crate::storage::is_capture_run()
+                && !crate::storage::get("shadowcordNightlyGuideSeen")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false),
             lurker_popout: None,
             copied_code: HashSet::new(),
             bms_requested: HashSet::new(),
@@ -5863,6 +5872,8 @@ impl Root {
             self.quest_call_sheet_overlay.is_some(),
             self.game_leaderboard_overlay.is_some(),
             self.icymi.open,
+            self.confirm_nightly_switch,
+            self.nightly_guide_open,
             self.verify_email_modal.is_some(),
             self.server_shop_purchase_success.is_some(),
             self.single_share_trial_modal.is_some(),
@@ -6202,6 +6213,8 @@ impl Root {
             || self.incode_age_verify.take().is_some()
             || self.age_verify_aux.take().is_some()
             || self.favorites_thread_settings.take().is_some()
+            || std::mem::take(&mut self.confirm_nightly_switch)
+            || self.dismiss_nightly_guide()
             || self.favorites_limit_upsell.take().is_some()
             || self.conjure_agent_browser.take().is_some()
             || self.conjure_aux_modal.take().is_some()
@@ -21924,6 +21937,8 @@ impl Render for Root {
             .children(self.invisible_chat_modals(cx))
             .children(self.timezones_modal(cx))
             .children(self.translate_modal(cx))
+            .children(self.nightly_guide_modal(cx))
+            .children(self.nightly_confirm_modal(cx))
             .children(self.collapsible_ui_detached_user_area(cx))
             .children(self.collapsible_ui_restore_pill(cx))
             .children(self.review_db_modal(window, cx))
