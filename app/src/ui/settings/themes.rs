@@ -864,7 +864,7 @@ impl Root {
                     ButtonKind::Secondary,
                 )
                     .on_click(cx.listener(|this, _, _, cx| {
-                        themes::check_hot_reload();
+                        themes::reload_all_local();
                         this.show_success_toast(
                             tr("Reloaded local themes", "Локальные темы перезагружены").to_owned(),
                             cx,
@@ -2361,11 +2361,12 @@ impl Root {
                 .justify_center()
                 .map(|d| match thumb {
                     Some(pic) => d.child(img(pic).size_full().object_fit(gpui::ObjectFit::Cover)),
+                    None if entry.curated => d.child(super::themes_preview::sample(&entry.id, false)),
                     None => d.child(
                         div()
                             .text_size(px(11.))
                             .text_color(color("--text-muted"))
-                            .child(tr("Preview", "Превью")),
+                            .child(tr("No preview", "Нет превью")),
                     ),
                 });
 

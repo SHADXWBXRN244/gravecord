@@ -45,6 +45,7 @@ mod render;
 mod scroll_spring;
 mod search;
 mod themes;
+mod themes_preview;
 mod search_terms;
 mod server_boost_page;
 mod soundboard;

@@ -128,7 +128,8 @@ pub struct LocalTheme {
     pub path: PathBuf,
     pub meta: ThemeMeta,
     pub enabled: bool,
-    pub mtime_secs: u64,
+    modified_ns: u128,
+    file_size: u64,
 }
 
 /// Kind of external resource the UI should fetch asynchronously via `Request::PluginFetchBytes`.
@@ -791,8 +792,20 @@ pub fn refresh_remote_cache() {
     bump_generation_locked(&mut rt);
 }
 
+fn validate_css(css: &str) -> anyhow::Result<()> {
+    let source = css.trim_start_matches('\u{feff}').trim();
+    anyhow::ensure!(
+        !source.starts_with('<')
+            && !source.contains('\0')
+            && (source.contains("@import") || (source.contains('{') && source.contains('}'))),
+        "No CSS rules or imports found."
+    );
+    Ok(())
+}
+
 /// Installs CSS text as `<slug>.theme.css` into the local themes folder and enables it.
 pub fn install_local_theme(slug: &str, css: &str) -> anyhow::Result<String> {
+    validate_css(css)?;
     let dir = themes_dir().ok_or_else(|| anyhow::anyhow!("LOCALAPPDATA is not set"))?;
     let clean: String = slug
         .chars()
@@ -855,6 +868,15 @@ pub fn check_hot_reload() -> bool {
     }
 }
 
+/// A manual reload also picks up a file with preserved size and timestamp.
+pub fn reload_all_local() {
+    let mut rt = lock_rt();
+    ensure_loaded_locked(&mut rt);
+    rt.local_themes.clear();
+    rescan_local_locked(&mut rt);
+    bump_generation_locked(&mut rt);
+}
+
 fn rescan_local_locked(rt: &mut ThemeRuntime) {
     let Some(dir) = themes_dir() else {
         return;
@@ -874,12 +896,28 @@ fn rescan_local_locked(rt: &mut ThemeRuntime) {
             if !lower.ends_with(".css") || lower.ends_with(".part") {
                 continue;
             }
-            let mtime_secs = entry
-                .metadata()
-                .ok()
+            let metadata = entry.metadata().ok();
+            let modified_ns = metadata
+                .as_ref()
                 .and_then(|m| m.modified().ok())
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map_or(0, |d| d.as_secs());
+                .map_or(0, |d| d.as_nanos());
+            let file_size = metadata.map_or(0, |m| m.len());
+            let enabled = rt.config.enabled_files.iter().any(|f| f == name);
+            // Polling the open settings page should not reread unchanged stylesheets every pass.
+            if modified_ns != 0
+                && let Some(item) = rt.local_themes.iter().find(|item| {
+                    item.filename == name
+                        && item.modified_ns == modified_ns
+                        && item.file_size == file_size
+                })
+            {
+                list.push(LocalTheme {
+                    enabled,
+                    ..item.clone()
+                });
+                continue;
+            }
             let fallback = name
                 .strip_suffix(".theme.css")
                 .or_else(|| name.strip_suffix(".css"))
@@ -890,13 +928,13 @@ fn rescan_local_locked(rt: &mut ThemeRuntime) {
                     name: fallback.to_owned(),
                     ..Default::default()
                 });
-            let enabled = rt.config.enabled_files.iter().any(|f| f == name);
             list.push(LocalTheme {
                 filename: name.to_owned(),
                 path,
                 meta,
                 enabled,
-                mtime_secs,
+                modified_ns,
+                file_size,
             });
         }
     }
@@ -906,7 +944,7 @@ fn rescan_local_locked(rt: &mut ThemeRuntime) {
             fp ^= u64::from(*b);
             fp = fp.wrapping_mul(0x0100_0000_01b3);
         }
-        fp ^= item.mtime_secs;
+        fp ^= item.modified_ns as u64 ^ item.file_size.rotate_left(17);
         fp = fp.wrapping_mul(0x0100_0000_01b3);
     }
     rt.local_themes = list;
