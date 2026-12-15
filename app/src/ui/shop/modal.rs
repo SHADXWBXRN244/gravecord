@@ -1534,6 +1534,7 @@ impl Root {
                             ),
                     )
                     .children(effect),
+                ),
             )
             .children(frame_front);
         let chat_shown = kind == data::KIND_AVATAR_DECORATION;
