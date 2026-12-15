@@ -708,13 +708,20 @@ impl Root {
                             .text_size(px(13.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("Saved Channel Scroll History"),
+                            .child(crate::ui::settings::i18n::tr(
+                                "Saved Channel Scroll History",
+                                "Сохранённая история прокрутки каналов",
+                            )),
                     )
                     .child(
                         div()
                             .text_size(px(12.))
                             .text_color(color("--text-muted"))
-                            .child(format!("Saved channels for this account: {saved_count}")),
+                            .child(if crate::ui::settings::i18n::is_ru() {
+                                format!("Сохранённых каналов для этого аккаунта: {saved_count}")
+                            } else {
+                                format!("Saved channels for this account: {saved_count}")
+                            }),
                     ),
             )
             .child(
@@ -738,7 +745,11 @@ impl Root {
                                     persist_history(&rt);
                                 });
                                 this.put_app_toast(
-                                    "Cleared saved BetterBackreading history.".to_owned(),
+                                    crate::ui::settings::i18n::tr(
+                                        "Cleared saved BetterBackreading history.",
+                                        "Сохранённая история BetterBackreading очищена.",
+                                    )
+                                    .to_owned(),
                                     true,
                                     cx,
                                 );
@@ -750,7 +761,10 @@ impl Root {
                     .text_size(px(13.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--control-primary-text-default"))
-                    .child("Clear Saved History"),
+                    .child(crate::ui::settings::i18n::tr(
+                        "Clear Saved History",
+                        "Очистить сохранённую историю",
+                    )),
             )
             .into_any_element()
     }

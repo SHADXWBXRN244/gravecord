@@ -1675,7 +1675,10 @@ impl Root {
             return div()
                 .text_size(px(14.))
                 .text_color(color("--text-muted"))
-                .child("Turn the plugin on to open, clear, import or export its logs.")
+                .child(crate::ui::settings::i18n::tr(
+                    "Turn the plugin on to open, clear, import or export its logs.",
+                    "Включите плагин, чтобы открывать, очищать, импортировать и экспортировать логи.",
+                ))
                 .into_any_element();
         };
         let folder = |key: &'static str,
@@ -1690,7 +1693,9 @@ impl Root {
                         .collect();
                     parts[parts.len().saturating_sub(2)..].join("\\")
                 })
-                .unwrap_or_else(|| "Choose Folder".to_owned());
+                .unwrap_or_else(|| {
+                    crate::ui::settings::i18n::tr("Choose Folder", "Выбрать папку").to_owned()
+                });
             div()
                 .flex()
                 .flex_col()
@@ -1724,7 +1729,7 @@ impl Root {
                             } else {
                                 "mle-browse-logs"
                             },
-                            "Browse",
+                            crate::ui::settings::i18n::tr("Browse", "Обзор"),
                             Tone::Primary,
                             cx,
                             move |this, _, cx| this.message_logger_enhanced_choose_dir(key, cx),
@@ -1745,11 +1750,19 @@ impl Root {
             .gap(px(16.))
             .child(folder(
                 "imageCacheDir",
-                "Select saved images directory",
+                crate::ui::settings::i18n::tr(
+                    "Select saved images directory",
+                    "Папка сохранённых изображений",
+                ),
                 images,
                 cx,
             ))
-            .child(folder("logsDir", "Select logs directory", logs, cx))
+            .child(folder(
+                "logsDir",
+                crate::ui::settings::i18n::tr("Select logs directory", "Папка для логов"),
+                logs,
+                cx,
+            ))
             .child(
                 div()
                     .flex()
@@ -1757,7 +1770,7 @@ impl Root {
                     .gap(px(8.))
                     .child(small_button(
                         "mle-open-logs-card",
-                        "Open Logs",
+                        crate::ui::settings::i18n::tr("Open Logs", "Открыть логи"),
                         Tone::Primary,
                         cx,
                         |this, _, cx| {
@@ -1766,7 +1779,7 @@ impl Root {
                     ))
                     .child(small_button(
                         "mle-import",
-                        "Import Logs",
+                        crate::ui::settings::i18n::tr("Import Logs", "Импорт логов"),
                         Tone::Primary,
                         cx,
                         |this, _, cx| {
@@ -1775,7 +1788,7 @@ impl Root {
                     ))
                     .child(small_button(
                         "mle-export",
-                        "Export Logs",
+                        crate::ui::settings::i18n::tr("Export Logs", "Экспорт логов"),
                         Tone::Primary,
                         cx,
                         |this, _, cx| {
@@ -1784,7 +1797,10 @@ impl Root {
                     ))
                     .child(small_button(
                         "mle-open-folder",
-                        "Open Image Cache Folder",
+                        crate::ui::settings::i18n::tr(
+                            "Open Image Cache Folder",
+                            "Открыть кэш картинок",
+                        ),
                         Tone::Primary,
                         cx,
                         move |_, _, cx| {
@@ -1799,7 +1815,7 @@ impl Root {
                     ))
                     .child(small_button(
                         "mle-clear-logs",
-                        "Clear Logs",
+                        crate::ui::settings::i18n::tr("Clear Logs", "Очистить логи"),
                         Tone::Critical,
                         cx,
                         |_, _, cx| {
@@ -1818,11 +1834,14 @@ impl Root {
                             div()
                                 .flex_1()
                                 .text_color(color("--text-default"))
-                                .child("Are you sure you want to clear all logs?"),
+                                .child(crate::ui::settings::i18n::tr(
+                                    "Are you sure you want to clear all logs?",
+                                    "Вы уверены, что хотите очистить все логи?",
+                                )),
                         )
                         .child(small_button(
                             "mle-clear-logs-cancel",
-                            "Cancel",
+                            dc_intl::tr("Cancel"),
                             Tone::Secondary,
                             cx,
                             |_, _, cx| {
@@ -1832,13 +1851,17 @@ impl Root {
                         ))
                         .child(small_button(
                             "mle-clear-logs-yes",
-                            "Clear",
+                            crate::ui::settings::i18n::tr("Clear", "Очистить"),
                             Tone::Critical,
                             cx,
                             |this, _, cx| {
                                 KEPT.with(|kept| kept.borrow_mut().clear_question = false);
                                 this.message_logger_enhanced_clear_all(false, cx);
-                                this.show_success_toast("Cleared Logs".to_owned(), cx);
+                                this.show_success_toast(
+                                    crate::ui::settings::i18n::tr("Cleared Logs", "Логи очищены")
+                                        .to_owned(),
+                                    cx,
+                                );
                             },
                         )),
                 )

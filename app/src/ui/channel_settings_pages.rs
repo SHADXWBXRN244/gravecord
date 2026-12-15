@@ -2,6 +2,7 @@
 //! Permissions (synced with the category, the Private Channel switch), Invites (the channel's invite table with
 //! revoke and "create one") and Integrations (webhooks and followed channels).
 
+use super::settings::i18n::tr;
 use super::{Root, avatar_source, color, icon};
 use crate::net::Request;
 use crate::parity::Parity;
@@ -510,7 +511,10 @@ impl Root {
                             .line_height(px(20.))
                             .text_color(color("--text-default"))
                             .child(icon("permissions_unsynced", 20., "--status-warning"))
-                            .child("Permissions not synced with category:")
+                            .child(tr(
+                                "Permissions not synced with category:",
+                                "Права не синхронизированы с категорией:",
+                            ))
                             .child(div().flex_1().font_weight(FontWeight(600.)).child(parent.name.clone()))
                             .child(
                                 div()
@@ -528,7 +532,7 @@ impl Root {
                                     .line_height(px(18.))
                                     .font_weight(FontWeight(500.))
                                     .text_color(color("--control-secondary-text-default"))
-                                    .child("Sync Now")
+                                    .child(dc_intl::tr("Sync Now"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Some(settings) = this.channel_settings.as_mut() {
                                             settings.confirm_sync = true;
@@ -552,7 +556,10 @@ impl Root {
                             .line_height(px(20.))
                             .text_color(color("--text-default"))
                             .child(icon("permissions_synced", 20., "--status-warning"))
-                            .child("Permissions synced with category:")
+                            .child(tr(
+                                "Permissions synced with category:",
+                                "Права синхронизированы с категорией:",
+                            ))
                             .child(div().font_weight(FontWeight(600.)).child(parent.name.clone()))
                             .into_any_element(),
                     )
@@ -1058,7 +1065,10 @@ impl Root {
                     .text_size(px(14.))
                     .line_height(px(18.))
                     .text_color(color("--text-default"))
-                    .child("Customize your server with integrations. Manage webhooks and followed channels that post into this channel."),
+                    .child(tr(
+                        "Customize your server with integrations. Manage webhooks and followed channels that post into this channel.",
+                        "Настройте сервер с помощью интеграций. Управляйте вебхуками и отслеживаемыми каналами, публикующими сообщения в этот канал.",
+                    )),
             )
             .child(
                 div()
@@ -1067,12 +1077,18 @@ impl Root {
                     .text_size(px(14.))
                     .line_height(px(18.))
                     .text_color(color("--text-link"))
-                    .child("Learn more about managing integrations.")
+                    .child(tr(
+                        "Learn more about managing integrations.",
+                        "Подробнее об управлении интеграциями.",
+                    ))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.follow_link(
                             // `MVz.INTEGRATIONS`.
                             "https://support.discord.com/hc/en-us/articles/360045093012",
-                            "Learn more about managing integrations.",
+                            tr(
+                                "Learn more about managing integrations.",
+                                "Подробнее об управлении интеграциями.",
+                            ),
                             cx,
                         );
                     })),
@@ -1083,7 +1099,7 @@ impl Root {
                     "integrations_webhook",
                     "Webhooks",
                     count(webhooks, "webhook", "webhooks"),
-                    button("channel-create-webhook", "Create Webhook")
+                    button("channel-create-webhook", dc_intl::tr("Create Webhook"))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             let name = WEBHOOK_NAMES[(chrono::Utc::now().timestamp_subsec_nanos() % 2) as usize];
                             let _ = this.requests.send(Request::Rest {
@@ -1102,12 +1118,12 @@ impl Root {
                 "integrations_followed",
                 "Channels Followed",
                 count(followed, "channel", "channels"),
-                button("channel-followed-learn", "Learn More")
+                button("channel-followed-learn", dc_intl::tr("Learn More"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.follow_link(
                             // `MVz.CHANNEL_FOLLOWING`.
                             "https://support.discord.com/hc/en-us/articles/360028384531",
-                            "Learn More",
+                            dc_intl::tr("Learn More"),
                             cx,
                         );
                     }))
@@ -1158,7 +1174,7 @@ impl Root {
                                     .text_size(px(12.))
                                     .font_weight(FontWeight(500.))
                                     .text_color(color("--control-secondary-text-default"))
-                                    .child("Copy Webhook URL")
+                                    .child(dc_intl::tr("Copy Webhook URL"))
                                     .on_click(move |_, _, cx| {
                                         cx.write_to_clipboard(gpui::ClipboardItem::new_string(
                                             url.clone(),
@@ -1179,7 +1195,7 @@ impl Root {
                                 .text_size(px(12.))
                                 .font_weight(FontWeight(500.))
                                 .text_color(color("--white"))
-                                .child("Delete")
+                                .child(dc_intl::tr("Delete"))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let _ = this.requests.send(Request::Rest {
                                         key: Some(format!("channel-webhook-deleted:{channel}")),
@@ -1244,7 +1260,7 @@ impl Root {
                                 .text_size(px(12.))
                                 .font_weight(FontWeight(500.))
                                 .text_color(color("--control-secondary-text-default"))
-                                .child("Unfollow")
+                                .child(dc_intl::tr("Unfollow"))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let _ = this.requests.send(Request::Rest {
                                         key: Some(format!("channel-webhook-deleted:{channel}")),
@@ -1284,7 +1300,7 @@ impl Root {
                     .line_height(px(24.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("Advanced permissions"),
+                    .child(dc_intl::tr("Advanced permissions")),
             )
             .child(
                 gpui::svg()
@@ -1387,7 +1403,7 @@ impl Root {
                     .line_height(px(18.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--channels-default"))
-                    .child(div().flex_1().child("Roles/Members"))
+                    .child(div().flex_1().child(tr("Roles/Members", "Роли и участники")))
                     .child(
                         div()
                             .id("permissions-add-target")
@@ -1469,9 +1485,9 @@ impl Root {
                     .line_height(px(18.))
                     .text_color(color("--text-link"))
                     .hover(|style| style.underline())
-                    .child("Need help with permissions?")
+                    .child(dc_intl::tr("Need help with permissions?"))
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.follow_link(PERMISSIONS_HELP, "Need help with permissions?", cx);
+                        this.follow_link(PERMISSIONS_HELP, dc_intl::tr("Need help with permissions?"), cx);
                     })),
             );
         let sections: &[super::permission_spec::Section] = match channel.kind {
@@ -1746,18 +1762,18 @@ impl Root {
         Some(super::modal::render_small_stacked(
             super::modal::Spec {
                 id: "sync-permissions-modal",
-                title: "Sync permissions?".into(),
+                title: dc_intl::tr("Sync permissions?").into(),
                 subtitle: Some(
                     div()
                         .flex()
                         .flex_wrap()
-                        .child("Would you like to sync\u{a0}")
+                        .child(tr("Would you like to sync\u{a0}", "Синхронизировать права канала\u{a0}"))
                         .child(
                             div()
                                 .font_weight(FontWeight(600.))
                                 .child(format!("#{}", channel.name)),
                         )
-                        .child("\u{a0}permissions with\u{a0}")
+                        .child(tr("\u{a0}permissions with\u{a0}", "\u{a0}с категорией\u{a0}"))
                         .child(
                             div()
                                 .font_weight(FontWeight(600.))

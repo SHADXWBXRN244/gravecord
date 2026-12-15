@@ -478,14 +478,23 @@ impl Root {
                             .text_size(px(14.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child(format!("GIF Collections ({count})")),
+                            .child(if crate::ui::settings::i18n::is_ru() {
+                                format!("GIF-коллекции ({count})")
+                            } else {
+                                format!("GIF Collections ({count})")
+                            }),
                     )
                     .child(
                         div()
                             .flex()
                             .gap(px(6.))
                             .child(
-                                action_chip("gc-sort-name", "Name", st == 1, false).on_click(
+                                action_chip(
+                                    "gc-sort-name",
+                                    crate::ui::settings::i18n::tr("Name", "Имя"),
+                                    st == 1,
+                                    false,
+                                ).on_click(
                                     cx.listener(|_, _, _, cx| {
                                         crate::plugins::update(|s| {
                                             s.set_value(ID, "collectionsSortType", &Value::from(1));
@@ -495,7 +504,12 @@ impl Root {
                                 ),
                             )
                             .child(
-                                action_chip("gc-sort-created", "Created", st == 2, false).on_click(
+                                action_chip(
+                                    "gc-sort-created",
+                                    crate::ui::settings::i18n::tr("Created", "Создано"),
+                                    st == 2,
+                                    false,
+                                ).on_click(
                                     cx.listener(|_, _, _, cx| {
                                         crate::plugins::update(|s| {
                                             s.set_value(ID, "collectionsSortType", &Value::from(2));
@@ -505,7 +519,12 @@ impl Root {
                                 ),
                             )
                             .child(
-                                action_chip("gc-sort-updated", "Updated", st == 3, false).on_click(
+                                action_chip(
+                                    "gc-sort-updated",
+                                    crate::ui::settings::i18n::tr("Updated", "Обновлено"),
+                                    st == 3,
+                                    false,
+                                ).on_click(
                                     cx.listener(|_, _, _, cx| {
                                         crate::plugins::update(|s| {
                                             s.set_value(ID, "collectionsSortType", &Value::from(3));
@@ -517,7 +536,11 @@ impl Root {
                             .child(
                                 action_chip(
                                     "gc-sort-order",
-                                    if so == "desc" { "Desc" } else { "Asc" },
+                                    if so == "desc" {
+                                        crate::ui::settings::i18n::tr("Desc", "Убыв.")
+                                    } else {
+                                        crate::ui::settings::i18n::tr("Asc", "Возр.")
+                                    },
                                     so == "desc",
                                     false,
                                 )
@@ -547,12 +570,21 @@ impl Root {
                     .flex_wrap()
                     .gap(px(8.))
                     .child(
-                        action_chip("gc-import-btn", "Import GIFs JSON", false, false).on_click(
+                        action_chip(
+                            "gc-import-btn",
+                            crate::ui::settings::i18n::tr("Import GIFs JSON", "Импорт GIF JSON"),
+                            false,
+                            false,
+                        ).on_click(
                             cx.listener(|_, _, window, cx| {
                                 let ed = cx.new(|cx| Editor::new(editor_style(), cx));
                                 ed.update(cx, |ed, _| {
                                     ed.set_placeholder(
-                                        "Paste exported GifCollections JSON...".to_owned(),
+                                        crate::ui::settings::i18n::tr(
+                                            "Paste exported GifCollections JSON...",
+                                            "Вставьте экспортированный JSON GifCollections...",
+                                        )
+                                        .to_owned(),
                                     );
                                 });
                                 window.focus(&gpui::Focusable::focus_handle(ed.read(cx), cx), cx);
@@ -566,12 +598,24 @@ impl Root {
                         ),
                     )
                     .child(
-                        action_chip("gc-export-btn", "Export JSON to Clipboard", false, false)
+                        action_chip(
+                            "gc-export-btn",
+                            crate::ui::settings::i18n::tr(
+                                "Export JSON to Clipboard",
+                                "Экспорт JSON в буфер",
+                            ),
+                            false,
+                            false,
+                        )
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let raw = export_json();
                                 cx.write_to_clipboard(ClipboardItem::new_string(raw));
                                 this.show_success_toast(
-                                    "Exported GIF collections to clipboard.".to_owned(),
+                                    crate::ui::settings::i18n::tr(
+                                        "Exported GIF collections to clipboard.",
+                                        "GIF-коллекции скопированы в буфер.",
+                                    )
+                                    .to_owned(),
                                     cx,
                                 );
                             })),
@@ -580,9 +624,15 @@ impl Root {
                         action_chip(
                             "gc-reset-btn",
                             if confirming_reset {
-                                "Confirm Reset All?"
+                                crate::ui::settings::i18n::tr(
+                                    "Confirm Reset All?",
+                                    "Точно сбросить всё?",
+                                )
                             } else {
-                                "Reset Collections"
+                                crate::ui::settings::i18n::tr(
+                                    "Reset Collections",
+                                    "Сбросить коллекции",
+                                )
                             },
                             confirming_reset,
                             false,
@@ -602,7 +652,11 @@ impl Root {
                                 }
                                 HOLDER.with(|h| h.borrow_mut().confirm_reset = false);
                                 this.show_success_toast(
-                                    "Cleared all GIF collections.".to_owned(),
+                                    crate::ui::settings::i18n::tr(
+                                        "Cleared all GIF collections.",
+                                        "Все GIF-коллекции очищены.",
+                                    )
+                                    .to_owned(),
                                     cx,
                                 );
                             } else {

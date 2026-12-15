@@ -836,7 +836,7 @@ pub(super) fn render_squad_card(
                         .text_size(px(10.))
                         .font_weight(FontWeight(700.))
                         .text_color(color("--white"))
-                        .child("BETA"),
+                        .child(super::i18n::tr("BETA", "БЕТА")),
                 ),
         )
         // 2-col body
@@ -1463,7 +1463,10 @@ impl Root {
                 self.nitro_mgmt_overlay = None;
                 self.refresh_subscriptions();
                 self.refresh_boost_slots();
-                self.show_success_toast("Subscription updated.".to_owned(), cx);
+                self.show_success_toast(
+                    super::i18n::tr("Subscription updated.", "Подписка обновлена.").to_owned(),
+                    cx,
+                );
             } else {
                 let msg = inner["message"]
                     .as_str()
@@ -1495,7 +1498,7 @@ impl Root {
                     *applied = true;
                     *error = None;
                     self.refresh_subscriptions();
-                    self.show_success_toast("Discount applied!".to_owned(), cx);
+                    self.show_success_toast(dc_intl::tr("Discount applied!").to_owned(), cx);
                 } else {
                     *error = Some(
                         inner["message"]

@@ -1714,7 +1714,7 @@ impl Root {
                                             && self.unsubscribe_disabled(),
                                         |this| this.opacity(0.5),
                                     )
-                                    .child(button(id, text, *kind))
+                                    .child(button(id, *text, *kind))
                             })),
                     );
                 }

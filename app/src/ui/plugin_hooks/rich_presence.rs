@@ -515,15 +515,34 @@ impl Root {
         }
 
         let hint = match tab {
-            0 => "Configure abs_enabled, abs_serverUrl, abs_username, and abs_password below.",
-            1 => {
-                "Enable tosu_enabled while osu! + tosu runs locally (default ws://127.0.0.1:24050/ws)."
-            }
-            2 => "Configure sfm_enabled and sfm_username (Stats.fm profile username) below.",
-            3 => "Configure jf_enabled, jf_serverUrl, jf_apiKey, and jf_userId below.",
-            4 => "Configure px_enabled, px_serverUrl, px_token, and px_username below.",
-            5 => "Configure nd_enabled, nd_serverUrl, nd_username, and nd_password below.",
-            _ => "Enable gr_enabled to display the live Gensokyo Radio Touhou broadcast.",
+            0 => crate::ui::settings::i18n::tr(
+                "Configure abs_enabled, abs_serverUrl, abs_username, and abs_password below.",
+                "Настройте abs_enabled, abs_serverUrl, abs_username и abs_password ниже.",
+            ),
+            1 => crate::ui::settings::i18n::tr(
+                "Enable tosu_enabled while osu! + tosu runs locally (default ws://127.0.0.1:24050/ws).",
+                "Включите tosu_enabled, когда osu! + tosu запущены локально (по умолчанию ws://127.0.0.1:24050/ws).",
+            ),
+            2 => crate::ui::settings::i18n::tr(
+                "Configure sfm_enabled and sfm_username (Stats.fm profile username) below.",
+                "Настройте sfm_enabled и sfm_username (имя профиля Stats.fm) ниже.",
+            ),
+            3 => crate::ui::settings::i18n::tr(
+                "Configure jf_enabled, jf_serverUrl, jf_apiKey, and jf_userId below.",
+                "Настройте jf_enabled, jf_serverUrl, jf_apiKey и jf_userId ниже.",
+            ),
+            4 => crate::ui::settings::i18n::tr(
+                "Configure px_enabled, px_serverUrl, px_token, and px_username below.",
+                "Настройте px_enabled, px_serverUrl, px_token и px_username ниже.",
+            ),
+            5 => crate::ui::settings::i18n::tr(
+                "Configure nd_enabled, nd_serverUrl, nd_username, and nd_password below.",
+                "Настройте nd_enabled, nd_serverUrl, nd_username и nd_password ниже.",
+            ),
+            _ => crate::ui::settings::i18n::tr(
+                "Enable gr_enabled to display the live Gensokyo Radio Touhou broadcast.",
+                "Включите gr_enabled, чтобы показывать прямой эфир Gensokyo Radio Touhou.",
+            ),
         };
 
         div()
@@ -551,7 +570,13 @@ impl Root {
                                     .font_weight(FontWeight(600.))
                                     .text_color(color("--text-strong"))
                                     .child(if status.summary.is_empty() {
-                                        "RichPresence Hub Ready".to_owned()
+                                        crate::ui::settings::i18n::tr(
+                                            "RichPresence Hub Ready",
+                                            "RichPresence готов",
+                                        )
+                                        .to_owned()
+                                    } else if crate::ui::settings::i18n::is_ru() {
+                                        format!("Статус: {}", status.summary)
                                     } else {
                                         format!("Status: {}", status.summary)
                                     }),
@@ -566,7 +591,13 @@ impl Root {
                             }),
                     )
                     .child(
-                        action_chip("rp-refresh-now", "Poll Now", false, false).on_click(
+                        action_chip(
+                            "rp-refresh-now",
+                            crate::ui::settings::i18n::tr("Poll Now", "Опросить сейчас"),
+                            false,
+                            false,
+                        )
+                        .on_click(
                             cx.listener(|this, _, _, cx| {
                                 this.rich_presence_poll_now(cx);
                             }),

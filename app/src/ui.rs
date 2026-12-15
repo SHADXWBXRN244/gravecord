@@ -721,16 +721,16 @@ fn horizontal_rail() -> Option<dc_themes::layout::HorizontalServerList> {
         static CACHE: std::cell::Cell<Option<(u64, Theme, Option<dc_themes::layout::HorizontalServerList>)>> =
             const { std::cell::Cell::new(None) };
     }
-    let gen = crate::themes::generation();
+    let theme_gen = crate::themes::generation();
     let current_theme = theme();
     if let Some((cached_gen, cached_theme, cached_rail)) = CACHE.with(|c| c.get())
-        && cached_gen == gen
+        && cached_gen == theme_gen
         && cached_theme == current_theme
     {
         return cached_rail;
     }
     let rail = crate::themes::horizontal_server_list(current_theme);
-    CACHE.with(|c| c.set(Some((gen, current_theme, rail))));
+    CACHE.with(|c| c.set(Some((theme_gen, current_theme, rail))));
     rail
 }
 

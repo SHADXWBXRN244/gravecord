@@ -159,7 +159,13 @@ impl Root {
             }
             let ed = cx.new(|cx| {
                 let mut e = Editor::new(super::super::editor_style(), cx);
-                e.set_placeholder("Search saved users by name, ID, or context...".to_owned());
+                e.set_placeholder(
+                    crate::ui::settings::i18n::tr(
+                        "Search saved users by name, ID, or context...",
+                        "Поиск сохранённых пользователей по имени, ID или контексту...",
+                    )
+                    .to_owned(),
+                );
                 e
             });
             *slot = Some(ed.clone());
@@ -189,7 +195,11 @@ impl Root {
                         div()
                             .text_size(px(13.))
                             .text_color(color("--text-muted"))
-                            .child(format!("{user_count} saved users • {guild_count} servers")),
+                            .child(if crate::ui::settings::i18n::is_ru() {
+                                format!("Сохранённых: {user_count} • Серверов: {guild_count}")
+                            } else {
+                                format!("{user_count} saved users • {guild_count} servers")
+                            }),
                     )
                     .child(
                         div()
@@ -197,11 +207,20 @@ impl Root {
                             .items_center()
                             .gap(px(6.))
                             .child(
-                                super::action_chip("iry-sync", "Sync Now", true, false).on_click(
+                                super::action_chip(
+                                    "iry-sync",
+                                    crate::ui::settings::i18n::tr("Sync Now", "Обновить сейчас"),
+                                    true,
+                                    false,
+                                ).on_click(
                                     cx.listener(|this, _, _, cx| {
                                         this.i_remember_you_sync_all();
                                         this.put_app_toast(
-                                            "Updated contact backup.".to_owned(),
+                                            crate::ui::settings::i18n::tr(
+                                                "Updated contact backup.",
+                                                "Резервная копия контактов обновлена.",
+                                            )
+                                            .to_owned(),
                                             true,
                                             cx,
                                         );
@@ -210,14 +229,23 @@ impl Root {
                                 ),
                             )
                             .child(
-                                super::action_chip("iry-copy", "Copy JSON", false, false).on_click(
+                                super::action_chip(
+                                    "iry-copy",
+                                    crate::ui::settings::i18n::tr("Copy JSON", "Копировать JSON"),
+                                    false,
+                                    false,
+                                ).on_click(
                                     cx.listener(|this, _, _, cx| {
                                         let json = ensure_data(|data| {
                                             serde_json::to_string_pretty(data).unwrap_or_default()
                                         });
                                         cx.write_to_clipboard(ClipboardItem::new_string(json));
                                         this.put_app_toast(
-                                            "Copied backup JSON to clipboard.".to_owned(),
+                                            crate::ui::settings::i18n::tr(
+                                                "Copied backup JSON to clipboard.",
+                                                "JSON резервной копии скопирован.",
+                                            )
+                                            .to_owned(),
                                             true,
                                             cx,
                                         );
@@ -225,14 +253,23 @@ impl Root {
                                 ),
                             )
                             .child(
-                                super::action_chip("iry-clear", "Clear", false, false).on_click(
+                                super::action_chip(
+                                    "iry-clear",
+                                    crate::ui::settings::i18n::tr("Clear", "Очистить"),
+                                    false,
+                                    false,
+                                ).on_click(
                                     cx.listener(|this, _, _, cx| {
                                         ensure_data(|data| {
                                             *data = BackupData::default();
                                             flush_data(data);
                                         });
                                         this.put_app_toast(
-                                            "Cleared saved IRememberYou data.".to_owned(),
+                                            crate::ui::settings::i18n::tr(
+                                                "Cleared saved IRememberYou data.",
+                                                "Сохранённые данные IRememberYou очищены.",
+                                            )
+                                            .to_owned(),
                                             true,
                                             cx,
                                         );
@@ -266,7 +303,10 @@ impl Root {
                                 .py(px(12.))
                                 .text_size(px(12.))
                                 .text_color(color("--text-muted"))
-                                .child("No saved users match your filter."),
+                                .child(crate::ui::settings::i18n::tr(
+                                    "No saved users match your filter.",
+                                    "Нет сохранённых пользователей по вашему фильтру.",
+                                )),
                         )
                     })
                     .children(matches.into_iter().map(|u| {
@@ -306,7 +346,7 @@ impl Root {
                             .child(
                                 super::action_chip(
                                     SharedString::from(format!("iry-id-{}", u.id)),
-                                    "Copy ID",
+                                    crate::ui::settings::i18n::tr("Copy ID", "Копировать ID"),
                                     false,
                                     false,
                                 )
@@ -315,7 +355,12 @@ impl Root {
                                         cx.write_to_clipboard(ClipboardItem::new_string(
                                             uid.clone(),
                                         ));
-                                        this.put_app_toast(format!("Copied ID {uid}."), true, cx);
+                                        let msg = if crate::ui::settings::i18n::is_ru() {
+                                            format!("Скопирован ID {uid}.")
+                                        } else {
+                                            format!("Copied ID {uid}.")
+                                        };
+                                        this.put_app_toast(msg, true, cx);
                                     },
                                 )),
                             )

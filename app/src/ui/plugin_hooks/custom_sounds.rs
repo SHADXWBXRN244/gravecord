@@ -121,7 +121,13 @@ impl Root {
             let ed = cx.new(|cx| {
                 let mut e = Editor::new(editor_style(), cx);
                 e.set_single_line(true);
-                e.set_placeholder("Filter UI sounds by name...".to_owned());
+                e.set_placeholder(
+                    crate::ui::settings::i18n::tr(
+                        "Filter UI sounds by name...",
+                        "Фильтр звуков по названию...",
+                    )
+                    .to_owned(),
+                );
                 e
             });
             let sub = cx.subscribe(&ed, |_, _, event: &EditorEvent, cx| {
@@ -171,7 +177,12 @@ impl Root {
                             .child(search_ed),
                     )
                     .child(
-                        super::action_chip("custom-sounds-reset-all", "Reset All", false, false)
+                        super::action_chip(
+                            "custom-sounds-reset-all",
+                            crate::ui::settings::i18n::tr("Reset All", "Сбросить все"),
+                            false,
+                            false,
+                        )
                             .on_click(cx.listener(|_, _, _, cx| {
                                 ensure_data(|data| {
                                     data.overrides.clear();
@@ -196,12 +207,15 @@ impl Root {
                         let sid_vol_down = sid.to_owned();
                         let sid_vol_up = sid.to_owned();
                         let file_label = if ov.file_path.is_empty() {
-                            "Discord default".to_owned()
+                            crate::ui::settings::i18n::tr("Discord default", "Стандартный Discord")
+                                .to_owned()
                         } else {
                             std::path::Path::new(&ov.file_path)
                                 .file_name()
                                 .and_then(|n| n.to_str())
-                                .unwrap_or("Custom file")
+                                .unwrap_or_else(|| {
+                                    crate::ui::settings::i18n::tr("Custom file", "Свой файл")
+                                })
                                 .to_owned()
                         };
                         div()
@@ -247,7 +261,11 @@ impl Root {
                                     .child(
                                         super::action_chip(
                                             SharedString::from(format!("cs-tog-{sid}")),
-                                            if ov.enabled { "On" } else { "Off" },
+                                            if ov.enabled {
+                                                crate::ui::settings::i18n::tr("On", "Вкл")
+                                            } else {
+                                                crate::ui::settings::i18n::tr("Off", "Выкл")
+                                            },
                                             ov.enabled,
                                             false,
                                         )
@@ -268,7 +286,7 @@ impl Root {
                                     .child(
                                         super::action_chip(
                                             SharedString::from(format!("cs-pick-{sid}")),
-                                            "File",
+                                            crate::ui::settings::i18n::tr("File", "Файл"),
                                             false,
                                             false,
                                         )
@@ -323,7 +341,7 @@ impl Root {
                                     .child(
                                         super::action_chip(
                                             SharedString::from(format!("cs-play-{sid}")),
-                                            "Play",
+                                            crate::ui::settings::i18n::tr("Play", "Тест"),
                                             true,
                                             false,
                                         )

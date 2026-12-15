@@ -11,6 +11,7 @@
 //! GAP: the toolbox's "Show Custom RPC" (the app has no toolbox), and the profile's own buttons (the original's patch
 //! shows them on your own activity; the app's card draws buttons for everyone already).
 
+use super::super::settings::i18n::{is_ru, tr};
 use super::super::Root;
 use crate::editor::{Editor, EditorEvent};
 use crate::plugins::custom_rpc::{self as rpc, Config};
@@ -502,7 +503,14 @@ impl Root {
             ),
         );
         FORM.with(|form| form.borrow_mut().selected_preset = name.clone());
-        self.show_success_toast(format!("Saved preset {name}."), cx);
+        self.show_success_toast(
+            if is_ru() {
+                format!("Пресет «{name}» сохранён.")
+            } else {
+                format!("Saved preset {name}.")
+            },
+            cx,
+        );
     }
 
     fn custom_rpc_load_preset(&mut self, cx: &mut Context<Self>) {
@@ -532,7 +540,14 @@ impl Root {
             form.fields.clear();
             form.errors.clear();
         });
-        self.show_success_toast(format!("Loaded preset {name}."), cx);
+        self.show_success_toast(
+            if is_ru() {
+                format!("Пресет «{name}» загружен.")
+            } else {
+                format!("Loaded preset {name}.")
+            },
+            cx,
+        );
     }
 
     fn custom_rpc_delete_preset(&mut self, cx: &mut Context<Self>) {
@@ -555,7 +570,14 @@ impl Root {
             ),
         );
         FORM.with(|form| form.borrow_mut().selected_preset.clear());
-        self.show_success_toast(format!("Deleted preset {selected}."), cx);
+        self.show_success_toast(
+            if is_ru() {
+                format!("Пресет «{selected}» удалён.")
+            } else {
+                format!("Deleted preset {selected}.")
+            },
+            cx,
+        );
     }
 
     /// The plugin card's own section: the notices, the help, your activity, then the form.
@@ -627,11 +649,14 @@ impl Root {
         if !enabled() {
             about.push(
                 card(
-                    "Custom RPC disabled",
-                    "The \"Enable Presence\" setting is disabled, so your presence won't show. If this was unintentional, enable it below.",
+                    tr("Custom RPC disabled", "Custom RPC отключён"),
+                    tr(
+                        "The \"Enable Presence\" setting is disabled, so your presence won't show. If this was unintentional, enable it below.",
+                        "Настройка «Включить Presence» выключена, поэтому ваш статус не отображается. Включите её ниже, если это случайно.",
+                    ),
                     false,
                 )
-                .child(button("crpc-enable", "Enable Presence", false, false).on_click(cx.listener(
+                .child(button("crpc-enable", tr("Enable Presence", "Включить Presence"), false, false).on_click(cx.listener(
                     |_, _, _, cx| {
                         crate::plugins::update(|state| {
                             state.set_value(ID, "enablePresence", &Value::Bool(true));
@@ -645,12 +670,15 @@ impl Root {
         if !self.pref_on("activity_privacy_setting", true) {
             about.push(
                 card(
-                    "Activity Sharing disabled",
-                    "Activity Sharing isn't enabled, so people won't be able to see your custom rich presence!",
+                    tr("Activity Sharing disabled", "Показ активности отключён"),
+                    tr(
+                        "Activity Sharing isn't enabled, so people won't be able to see your custom rich presence!",
+                        "Показ текущей активности отключён — другие пользователи не увидят ваш статус!",
+                    ),
                     true,
                 )
                 .child(
-                    button("crpc-sharing", "Enable Activity Sharing", false, false).on_click(
+                    button("crpc-sharing", dc_intl::tr("Enable Activity Sharing"), false, false).on_click(
                         cx.listener(|this, _, _, cx| {
                             this.toggle_pref("activity_privacy_setting", true);
                             cx.notify();
@@ -676,18 +704,24 @@ impl Root {
                 .text_size(px(14.))
                 .line_height(px(18.))
                 .text_color(color("--text-default"))
-                .child("Go to the\u{a0}")
+                .child(tr("Go to the\u{a0}", "Откройте\u{a0}"))
                 .child(link(
                     "crpc-portal",
                     "Discord Developer Portal",
                     "https://discord.com/developers/applications",
                 ))
-                .child("\u{a0}to create an application and get the application ID.")
+                .child(tr(
+                    "\u{a0}to create an application and get the application ID.",
+                    "\u{a0}, чтобы создать приложение и получить Application ID.",
+                ))
                 .into_any_element(),
         );
         about.push(
-            paragraph("Upload images in the Rich Presence tab to get the image keys.")
-                .into_any_element(),
+            paragraph(tr(
+                "Upload images in the Rich Presence tab to get the image keys.",
+                "Загрузите изображения во вкладке Rich Presence, чтобы получить их ключи.",
+            ))
+            .into_any_element(),
         );
         about.push(
             div()
@@ -696,15 +730,30 @@ impl Root {
                 .text_size(px(14.))
                 .line_height(px(18.))
                 .text_color(color("--text-default"))
-                .child("If you want to use an image link, download your image and reupload the image to\u{a0}")
+                .child(tr(
+                    "If you want to use an image link, download your image and reupload the image to\u{a0}",
+                    "Чтобы использовать ссылку на картинку, загрузите её на\u{a0}",
+                ))
                 .child(link("crpc-imgur", "Imgur", "https://imgur.com"))
-                .child("\u{a0}and get the image link by right-clicking the image and selecting \"Copy image address\".")
+                .child(tr(
+                    "\u{a0}and get the image link by right-clicking the image and selecting \"Copy image address\".",
+                    "\u{a0}и скопируйте адрес изображения через правую кнопку мыши.",
+                ))
                 .into_any_element(),
         );
-        about.push(paragraph("You can't see your own buttons on your profile, but everyone else can see it fine.").into_any_element());
         about.push(
-            paragraph("Some weird unicode text (\"fonts\" 𝖑𝖎𝖐𝖊 𝖙𝖍𝖎𝖘) may cause the rich presence to not show up, try using normal letters instead.")
-                .into_any_element(),
+            paragraph(tr(
+                "You can't see your own buttons on your profile, but everyone else can see it fine.",
+                "Вы не видите собственные кнопки в профиле, но все остальные видят их.",
+            ))
+            .into_any_element(),
+        );
+        about.push(
+            paragraph(tr(
+                "Some weird unicode text (\"fonts\" 𝖑𝖎𝖐𝖊 𝖙𝖍𝖎𝖘) may cause the rich presence to not show up, try using normal letters instead.",
+                "Необычные юникод-шрифты (вроде 𝖑𝖎𝖐𝖊 𝖙𝖍𝖎𝖘) могут сломать отображение статуса — лучше используйте обычные буквы.",
+            ))
+            .into_any_element(),
         );
         about.push(divider().into_any_element());
         // The activity as the profile draws it: the plugin's entry of your own presence.
@@ -760,7 +809,7 @@ impl Root {
                 .child(child)
         };
         let mut form: Vec<AnyElement> = Vec::new();
-        form.push(heading("Presets").into_any_element());
+        form.push(heading(dc_intl::tr("Presets")).into_any_element());
         form.push(
             div()
                 .flex()
@@ -772,7 +821,7 @@ impl Root {
                         .child(field_box(editor.into_any_element(), false))
                 }))
                 .child(
-                    button("crpc-save", "Save", false, typed_name.is_empty()).when(
+                    button("crpc-save", dc_intl::tr("Save"), false, typed_name.is_empty()).when(
                         !typed_name.is_empty(),
                         |this| {
                             this.on_click(
@@ -784,7 +833,10 @@ impl Root {
                 .into_any_element(),
         );
         if presets.is_empty() {
-            form.push(paragraph("No saved presets yet.").into_any_element());
+            form.push(
+                paragraph(tr("No saved presets yet.", "Сохранённых пресетов пока нет."))
+                    .into_any_element(),
+            );
         } else {
             let rows = presets.iter().enumerate().map(|(index, (name, _))| {
                 let chosen = *name == selected;
@@ -811,14 +863,14 @@ impl Root {
                     .gap(px(8.))
                     .child(div().flex_1().flex().flex_col().gap(px(2.)).children(rows))
                     .child(
-                        button("crpc-load", "Load", false, none).when(!none, |this| {
+                        button("crpc-load", tr("Load", "Загрузить"), false, none).when(!none, |this| {
                             this.on_click(
                                 cx.listener(|this, _, _, cx| this.custom_rpc_load_preset(cx)),
                             )
                         }),
                     )
                     .child(
-                        button("crpc-delete", "Delete", true, none).when(!none, |this| {
+                        button("crpc-delete", dc_intl::tr("Delete"), true, none).when(!none, |this| {
                             this.on_click(
                                 cx.listener(|this, _, _, cx| this.custom_rpc_delete_preset(cx)),
                             )
@@ -863,7 +915,7 @@ impl Root {
                                         .text_size(px(16.))
                                         .line_height(px(20.))
                                         .text_color(color("--text-default"))
-                                        .child(*name),
+                                        .child(tr_option_label(name)),
                                 )
                                 .on_click(cx.listener(move |_, _, _, cx| {
                                     crate::plugins::update(|state| {
@@ -875,7 +927,13 @@ impl Root {
                 )
                 .into_any_element()
         };
-        form.push(select("type", "Activity Type", TYPES, config.kind, cx));
+        form.push(select(
+            "type",
+            tr("Activity Type", "Тип активности"),
+            TYPES,
+            config.kind,
+            cx,
+        ));
         let (fields, errors) = FORM.with(|form| {
             let form = form.borrow();
             (
@@ -891,7 +949,7 @@ impl Root {
                 let label = FIELDS
                     .iter()
                     .find(|(known, _, _)| *known == key)
-                    .map_or("", |(_, label, _)| *label);
+                    .map_or("", |(_, label, _)| tr_field_label(key, label));
                 let off = disabled(key, &config);
                 div()
                     .flex_1()
@@ -938,7 +996,7 @@ impl Root {
         form.push(divider().into_any_element());
         form.push(select(
             "timestampMode",
-            "Timestamp Mode",
+            tr("Timestamp Mode", "Режим времени"),
             MODES,
             config.timestamp_mode,
             cx,
@@ -951,6 +1009,54 @@ impl Root {
             .children(about)
             .child(div().flex().flex_col().gap(px(8.)).children(form))
             .into_any_element()
+    }
+}
+
+fn tr_field_label(key: &str, fallback: &'static str) -> &'static str {
+    if !is_ru() {
+        return fallback;
+    }
+    match key {
+        "appID" => "ID приложения",
+        "appName" => "Название приложения",
+        "details" => "Описание (строка 1)",
+        "detailsURL" => "URL описания",
+        "state" => "Состояние (строка 2)",
+        "stateURL" => "URL состояния",
+        "streamLink" => "Ссылка на стрим (Twitch или YouTube, если тип — «Стримит»)",
+        "partySize" => "Размер группы",
+        "partyMaxSize" => "Макс. размер группы",
+        "imageBig" => "Ключ/URL большого изображения",
+        "imageBigTooltip" => "Подсказка большого изображения",
+        "imageBigURL" => "Кликабельный URL большого изображения",
+        "imageSmall" => "Ключ/URL малого изображения",
+        "imageSmallTooltip" => "Подсказка малого изображения",
+        "imageSmallURL" => "Кликабельный URL малого изображения",
+        "buttonOneText" => "Текст кнопки 1",
+        "buttonOneURL" => "URL кнопки 1",
+        "buttonTwoText" => "Текст кнопки 2",
+        "buttonTwoURL" => "URL кнопки 2",
+        "startTime" => "Время начала (в миллисекундах)",
+        "endTime" => "Время окончания (в миллисекундах)",
+        _ => fallback,
+    }
+}
+
+fn tr_option_label(label: &'static str) -> &'static str {
+    if !is_ru() {
+        return label;
+    }
+    match label {
+        "Playing" => "Играет",
+        "Streaming" => "Стримит",
+        "Listening" => "Слушает",
+        "Watching" => "Смотрит",
+        "Competing" => "Соревнуется",
+        "None" => "Нет",
+        "Since discord open" => "С момента открытия Discord",
+        "Same as your current time (not reset after 24h)" => "Текущее системное время",
+        "Custom" => "Своё значение",
+        _ => label,
     }
 }
 

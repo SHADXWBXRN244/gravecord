@@ -4,13 +4,20 @@
 //! client.
 
 const ID: &str = "SearchFix";
-/// The card's `settingsAboutComponent`.
-pub(in crate::ui) const NOTE: &str = "This fix isn't perfect, so you may have to reload the search bar to fix issues. \
+pub(in crate::ui) fn note() -> &'static str {
+    crate::ui::settings::i18n::tr(
+        "This fix isn't perfect, so you may have to reload the search bar to fix issues. \
 Discord only allows a max offset of 5000 (this is what causes the magnifying glass error). This means that you can \
 only see precisely 5000 messages into the past, and 5000 messages into the future (when sorting by old). This plugin \
 just jumps to the opposite sorting method to try get around Discord's restriction, but if there is a large search \
 result, and you try to view a message that is unobtainable with both methods of sorting, the plugin will simply show \
-offset 0 (either newest or oldest message depending on the sorting method).";
+offset 0 (either newest or oldest message depending on the sorting method).",
+        "Это исправление не идеально — при проблемах может потребоваться обновить поиск. \
+Discord разрешает смещение (offset) не больше 5000, из-за чего появляется ошибка с лупой. Можно просматривать не более 5000 \
+сообщений назад или вперёд (при сортировке от старых). Плагин просто переключает порядок сортировки на обратный, но если \
+результатов слишком много и сообщение недостижимо с обеих сторон, будет показан offset 0 (самые новые или самые старые сообщения).",
+    )
+}
 
 /// `main`: the sort order (oldest first) and offset the request carries.
 fn fixed(oldest_first: bool, offset: u64) -> (bool, u64) {

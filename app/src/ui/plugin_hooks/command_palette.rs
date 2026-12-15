@@ -679,7 +679,7 @@ impl Root {
     pub(in crate::ui) fn command_palette_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let recording = HOLDER.with(|h| h.borrow().recording);
         let label = if recording {
-            "Press key combo...".to_owned()
+            crate::ui::settings::i18n::tr("Press key combo...", "Нажмите клавиши...").to_owned()
         } else {
             format_combo(&hotkey())
         };
@@ -699,13 +699,20 @@ impl Root {
                             .text_size(px(13.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("Open palette hotkey"),
+                            .child(crate::ui::settings::i18n::tr(
+                                "Open palette hotkey",
+                                "Горячая клавиша палитры",
+                            )),
                     )
                     .child(
                         div()
                             .text_size(px(12.))
                             .text_color(color("--text-muted"))
-                            .child(format!("Current binding: {}", format_combo(&hotkey()))),
+                            .child(format!(
+                                "{}: {}",
+                                crate::ui::settings::i18n::tr("Current binding", "Текущая"),
+                                format_combo(&hotkey())
+                            )),
                     ),
             )
             .child(
@@ -722,7 +729,12 @@ impl Root {
                         ),
                     )
                     .child(
-                        action_chip("cmdpal-open-now", "Open Palette", true, false).on_click(
+                        action_chip(
+                            "cmdpal-open-now",
+                            crate::ui::settings::i18n::tr("Open Palette", "Открыть палитру"),
+                            true,
+                            false,
+                        ).on_click(
                             cx.listener(|this, _, window, cx| {
                                 this.open_command_palette(window, cx);
                             }),

@@ -130,8 +130,14 @@ impl Root {
                 .to_owned(),
             sound_id: s.value(ID, "soundId").as_str().unwrap_or("").to_owned(),
         });
+        let ru = crate::ui::settings::i18n::is_ru();
         let label = if cfg.sound_id.is_empty() {
-            "No exit sound selected (right-click a soundboard sound to set one).".to_owned()
+            if ru {
+                "Звук выхода не выбран (ПКМ по звуку саундборда, чтобы назначить)."
+            } else {
+                "No exit sound selected (right-click a soundboard sound to set one)."
+            }
+            .to_owned()
         } else {
             let name = self
                 .soundboard
@@ -140,8 +146,18 @@ impl Root {
                 .chain(self.soundboard.guilds.values().flatten())
                 .find(|s| s.id == cfg.sound_id)
                 .map(|s| s.name.clone())
-                .unwrap_or_else(|| format!("Sound {}", cfg.sound_id));
-            format!("Configured exit sound: {name}")
+                .unwrap_or_else(|| {
+                    if ru {
+                        format!("Звук {}", cfg.sound_id)
+                    } else {
+                        format!("Sound {}", cfg.sound_id)
+                    }
+                });
+            if ru {
+                format!("Выбранный звук выхода: {name}")
+            } else {
+                format!("Configured exit sound: {name}")
+            }
         };
         div()
             .flex()
@@ -155,7 +171,13 @@ impl Root {
                     .child(label),
             )
             .children((!cfg.sound_id.is_empty()).then(|| {
-                super::action_chip("exit-sound-clear", "Clear", false, false).on_click(cx.listener(
+                super::action_chip(
+                    "exit-sound-clear",
+                    crate::ui::settings::i18n::tr("Clear", "Очистить"),
+                    false,
+                    false,
+                )
+                .on_click(cx.listener(
                     |_this, _, _, cx| {
                         crate::plugins::update(|state| {
                             state.set_value(ID, "soundGuildId", &Value::String(String::new()));

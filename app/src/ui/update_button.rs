@@ -8,6 +8,7 @@
 //! is built from the module and the stylesheet.
 
 use super::modal::{self, Tone};
+use super::settings::i18n::tr;
 use super::tooltip::{Side, Tip};
 use super::{Root, color};
 use crate::updater::{self, State};
@@ -111,7 +112,11 @@ impl Root {
         }
         match updater::quit_and_install() {
             Ok(()) => {
-                self.put_app_toast("Starting updater\u{2026}".to_owned(), true, cx);
+                self.put_app_toast(
+                    tr("Starting updater\u{2026}", "Запуск установщика\u{2026}").to_owned(),
+                    true,
+                    cx,
+                );
                 cx.spawn(async move |_, cx| {
                     cx.background_executor().timer(Duration::from_secs(4)).await;
                     cx.update(|cx| cx.quit());
@@ -121,7 +126,15 @@ impl Root {
             Err(error) => {
                 INSTALLING.store(false, Ordering::Release);
                 tracing::warn!(error = %format!("{error:#}"), "the update could not be started");
-                self.put_app_toast("The update could not be started.".to_owned(), false, cx);
+                self.put_app_toast(
+                    tr(
+                        "The update could not be started.",
+                        "Не удалось запустить обновление.",
+                    )
+                    .to_owned(),
+                    false,
+                    cx,
+                );
             }
         }
     }
@@ -136,22 +149,28 @@ impl Root {
         Some(modal::render(
             modal::Spec {
                 id: "update-confirm",
-                title: "Briefly leave voice?".into(),
+                title: tr("Briefly leave voice?", "Надолго не прощаемся — выйти из голосового канала?").into(),
                 subtitle: Some(
                     div()
-                        .child(SharedString::from(
+                        .child(SharedString::from(tr(
                             "Updating Discord while in a voice channel will cause you to leave briefly. You're probably going to update anyway but, you know, just warning you.",
-                        ))
+                            "При обновлении во время звонка вы ненадолго выйдете из голосового канала. Скорее всего, вы всё равно обновитесь, но на всякий случай предупреждаем.",
+                        )))
                         .into_any_element(),
                 ),
                 body: None,
                 buttons: vec![
-                    modal::button("update-cancel", "Cancel", Tone::Secondary, |_, _, _| {
-                        CONFIRMING.store(false, Ordering::Relaxed);
-                    }),
+                    modal::button(
+                        "update-cancel",
+                        tr("Cancel", "Отмена"),
+                        Tone::Secondary,
+                        |_, _, _| {
+                            CONFIRMING.store(false, Ordering::Relaxed);
+                        },
+                    ),
                     modal::button(
                         "update-anyway",
-                        "Update anyway!",
+                        tr("Update anyway!", "Всё равно обновить!"),
                         Tone::Critical,
                         |this, _, cx| this.update_install(cx),
                     ),

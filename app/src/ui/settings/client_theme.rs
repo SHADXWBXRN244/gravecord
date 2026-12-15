@@ -1476,7 +1476,10 @@ impl Root {
                         .child(
                             text(14., 400., "--text-default")
                                 .pt(px(8.))
-                                .child("Get Nitro and make Discord yours with unique colors."),
+                                .child(super::i18n::tr(
+                                    "Get Nitro and make Discord yours with unique colors.",
+                                    "Оформите Nitro и настройте Discord под себя с уникальными цветами.",
+                                )),
                         ),
                 )
                 .child(

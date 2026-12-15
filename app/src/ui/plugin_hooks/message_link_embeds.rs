@@ -308,11 +308,24 @@ impl Root {
             .items_center()
             .gap(px(10.))
             .child(
-                action_chip("mle-clear-cache", "Clear Message Cache", false, false).on_click(
+                action_chip(
+                    "mle-clear-cache",
+                    crate::ui::settings::i18n::tr(
+                        "Clear Message Cache",
+                        "Очистить кэш сообщений",
+                    ),
+                    false,
+                    false,
+                )
+                .on_click(
                     cx.listener(|this, _, _, cx| {
                         clear_cache();
                         this.show_success_toast(
-                            "Cleared cached message link previews.".to_owned(),
+                            crate::ui::settings::i18n::tr(
+                                "Cleared cached message link previews.",
+                                "Кэш предпросмотров ссылок на сообщения очищен.",
+                            )
+                            .to_owned(),
                             cx,
                         );
                         cx.notify();
@@ -323,7 +336,11 @@ impl Root {
                 div()
                     .text_size(px(12.))
                     .text_color(color("--text-muted"))
-                    .child(format!("{count} cached message(s)")),
+                    .child(if crate::ui::settings::i18n::is_ru() {
+                        format!("Сообщений в кэше: {count}")
+                    } else {
+                        format!("{count} cached message(s)")
+                    }),
             )
             .into_any_element()
     }

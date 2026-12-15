@@ -1066,16 +1066,25 @@ impl Root {
                             .text_size(px(13.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("Song Spotlight Manager"),
+                            .child(crate::ui::settings::i18n::tr(
+                                "Song Spotlight Manager",
+                                "Менеджер Song Spotlight",
+                            )),
                     )
                     .child(
                         div()
                             .text_size(px(12.))
                             .text_color(color("--text-muted"))
                             .child(if authorized {
-                                "Manage your profile songs, order, and authorization."
+                                crate::ui::settings::i18n::tr(
+                                    "Manage your profile songs, order, and authorization.",
+                                    "Управляйте треками профиля, их порядком и авторизацией.",
+                                )
                             } else {
-                                "Sign in with Discord OAuth2 to showcase songs on your profile."
+                                crate::ui::settings::i18n::tr(
+                                    "Sign in with Discord OAuth2 to showcase songs on your profile.",
+                                    "Войдите через Discord OAuth2, чтобы отображать треки в профиле.",
+                                )
                             }),
                     ),
             )
@@ -1086,7 +1095,12 @@ impl Root {
                     .gap(px(8.))
                     .when(!authorized, |d| {
                         d.child(
-                            action_chip("ss-auth-btn", "Sign in", enabled, !enabled).on_click(
+                            action_chip(
+                                "ss-auth-btn",
+                                crate::ui::settings::i18n::tr("Sign in", "Войти"),
+                                enabled,
+                                !enabled,
+                            ).on_click(
                                 cx.listener(|this, _, _, cx| {
                                     this.service_sign_in(
                                         SERVICE,
@@ -1099,7 +1113,12 @@ impl Root {
                         )
                     })
                     .child(
-                        action_chip("ss-open-mgr", "Open Manager", enabled, !enabled).on_click(
+                        action_chip(
+                            "ss-open-mgr",
+                            crate::ui::settings::i18n::tr("Open Manager", "Открыть менеджер"),
+                            enabled,
+                            !enabled,
+                        ).on_click(
                             cx.listener(|this, _, _, cx| {
                                 this.open_song_spotlight_manager(None, cx);
                             }),

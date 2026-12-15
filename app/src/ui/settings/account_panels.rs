@@ -727,7 +727,10 @@ impl Root {
                 .children((!codes.is_empty()).then(|| {
                     div()
                         .font_weight(FontWeight(600.))
-                        .child("Each code can only be used once. Any previously generated backup codes will no longer work.")
+                        .child(super::i18n::tr(
+                            "Each code can only be used once. Any previously generated backup codes will no longer work.",
+                            "Каждый код можно использовать только один раз. Все ранее созданные резервные коды перестанут действовать.",
+                        ))
                 }))
                 .into_any_element();
             out.push(mfa_category(

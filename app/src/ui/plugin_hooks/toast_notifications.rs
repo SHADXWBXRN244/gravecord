@@ -385,7 +385,10 @@ impl Root {
             .child(
                 action_chip(
                     "toast-notif-example",
-                    "Show Example Notification",
+                    crate::ui::settings::i18n::tr(
+                        "Show Example Notification",
+                        "Показать пример уведомления",
+                    ),
                     true,
                     false,
                 )
@@ -399,8 +402,16 @@ impl Root {
                     });
                     push_card(
                         &cfg,
-                        "Example Notification".to_owned(),
-                        "This is an example toast notification!".to_owned(),
+                        crate::ui::settings::i18n::tr(
+                            "Example Notification",
+                            "Пример уведомления",
+                        )
+                        .to_owned(),
+                        crate::ui::settings::i18n::tr(
+                            "This is an example toast notification!",
+                            "Это пример всплывающего уведомления!",
+                        )
+                        .to_owned(),
                         key,
                         None,
                         None,

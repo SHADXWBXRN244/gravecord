@@ -8,6 +8,7 @@
 //!   module 392516's dialog, whose Revoke Ban is `DELETE /guilds/{id}/bans/{user}`.
 
 use super::channel_settings_pages::expires_in;
+use super::settings::i18n::tr;
 use super::{Root, avatar_source, color, icon};
 use crate::editor::{Editor, EditorEvent};
 use crate::net::Request;
@@ -545,7 +546,7 @@ impl Root {
                     .line_height(px(24.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("Integrations"),
+                    .child(dc_intl::tr("Integrations")),
             )
             .child(
                 div().text_size(px(14.)).line_height(px(18.)).text_color(color("--text-default")).child(self.text_with_link(
@@ -563,7 +564,7 @@ impl Root {
                 "Webhooks",
                 plural(incoming, "webhook"),
                 if incoming == 0 {
-                    small_button("server-integrations-webhook", "Create Webhook", 123.125)
+                    small_button("server-integrations-webhook", dc_intl::tr("Create Webhook"), 123.125)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.create_server_webhook(guild);
                             cx.notify();
@@ -609,7 +610,7 @@ impl Root {
                         }))
                         .into_any_element()
                 } else {
-                    small_button("server-integrations-followed", "Learn More", 93.2656)
+                    small_button("server-integrations-followed", dc_intl::tr("Learn More"), 93.2656)
                         .on_click(cx.listener(|_, _, _, cx| cx.open_url("https://support.discord.com/hc/en-us/articles/360028384531")))
                         .into_any_element()
                 },
@@ -622,7 +623,7 @@ impl Root {
                     .line_height(px(20.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("Bots and Apps"),
+                    .child(dc_intl::tr("Bots and Apps")),
             )
             .child(apps_section.unwrap_or_else(|| {
                 div()
@@ -640,7 +641,7 @@ impl Root {
                             .line_height(px(32.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-default"))
-                            .child("You don't have any apps yet!"),
+                            .child(dc_intl::tr("You don't have any apps yet!")),
                     )
                     .child(
                         div().mt(px(8.)).text_size(px(14.)).line_height(px(18.)).text_color(color("--text-default")).child(self.text_with_link(
@@ -682,7 +683,7 @@ impl Root {
                     .id("server-followed-back")
                     .cursor_pointer()
                     .text_color(color("--text-default"))
-                    .child("Integrations")
+                    .child(dc_intl::tr("Integrations"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(open) = this.server_settings.as_mut() {
                             open.followed_open = false;
@@ -1507,7 +1508,7 @@ impl Root {
                             .line_height(px(24.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("Invites"),
+                            .child(dc_intl::tr("Invites")),
                     )
                     .child(
                         div()
@@ -1516,7 +1517,7 @@ impl Root {
                             .line_height(px(20.))
                             .font_weight(FontWeight(500.))
                             .text_color(color("--text-default"))
-                            .child("Create an invite link anyone can use to join, or invite friends directly."),
+                            .child(dc_intl::tr("Create an invite link anyone can use to join, or invite friends directly.")),
                     ),
             )
             .child(
@@ -1586,7 +1587,7 @@ impl Root {
                                         }
                                     }))
                             })
-                            .child(Self::primary_button("server-invites-create", "Create Invite Link").on_click(cx.listener(move |this, _, _, cx| {
+                            .child(Self::primary_button("server-invites-create", dc_intl::tr("Create Invite Link")).on_click(cx.listener(move |this, _, _, cx| {
                                 this.server_settings = None;
                                 this.open_invite(cx);
                             }))),
@@ -1714,7 +1715,7 @@ impl Root {
                             .line_height(px(24.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("Server Ban List"),
+                            .child(dc_intl::tr("Server Ban List")),
                     )
                     .child(
                         div()
@@ -1756,7 +1757,7 @@ impl Root {
                                     .child(div().flex_1().min_w(px(0.)).pr(px(12.)).child(state.search.clone())),
                             )
                             .child(
-                                Self::primary_button("server-bans-search", "Search")
+                                Self::primary_button("server-bans-search", dc_intl::tr("Search"))
                                     .w(px(100.))
                                     .justify_center()
                                     .on_click(cx.listener(|this, _, _, cx| this.search_bans(cx))),
@@ -1789,7 +1790,7 @@ impl Root {
                                         .line_height(px(24.))
                                         .font_weight(FontWeight(600.))
                                         .text_color(color("--text-muted"))
-                                        .child("No Bans"),
+                                        .child(dc_intl::tr("No Bans")),
                                 )
                                 .child(
                                     div()
@@ -1799,7 +1800,10 @@ impl Root {
                                         .text_size(px(16.))
                                         .line_height(px(20.))
                                         .text_color(color("--text-muted"))
-                                        .child("You haven't banned anybody... but if and when you must, do not hesitate!"),
+                                        .child(tr(
+                                            "You haven't banned anybody... but if and when you must, do not hesitate!",
+                                            "Вы ещё никого не забанили... но если придётся — не сомневайтесь!",
+                                        )),
                                 ),
                         )
                     })
@@ -1847,7 +1851,7 @@ impl Root {
                                 .line_height(px(20.))
                                 .font_weight(FontWeight(500.))
                                 .text_color(color("--text-default"))
-                                .child("Ban Reason"),
+                                .child(dc_intl::tr("Ban Reason")),
                         )
                         .child(
                             div()

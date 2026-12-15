@@ -725,7 +725,10 @@ impl Root {
                     div()
                         .text_size(px(14.))
                         .text_color(color("--text-default"))
-                        .child("Enable Decor to change your avatar decoration."),
+                        .child(crate::ui::settings::i18n::tr(
+                            "Enable Decor to change your avatar decoration.",
+                            "Включите Decor, чтобы менять украшение аватара.",
+                        )),
                 )
             })
             .when(started, |this| {
@@ -734,11 +737,25 @@ impl Root {
                         .flex()
                         .gap(px(4.))
                         .child(
-                            small("decor-change", "Change Decoration", true)
+                            small(
+                                "decor-change",
+                                crate::ui::settings::i18n::tr(
+                                    "Change Decoration",
+                                    "Изменить украшение",
+                                ),
+                                true,
+                            )
                                 .on_click(cx.listener(|this, _, _, cx| this.decor_change(cx))),
                         )
                         .when(can_remove, |this| {
-                            this.child(small("decor-remove", "Remove Decoration", false).on_click(
+                            this.child(small(
+                                "decor-remove",
+                                crate::ui::settings::i18n::tr(
+                                    "Remove Decoration",
+                                    "Убрать украшение",
+                                ),
+                                false,
+                            ).on_click(
                                 cx.listener(|this, _, _, cx| this.decor_select(None, cx)),
                             ))
                         }),
@@ -749,19 +766,22 @@ impl Root {
                         .gap(px(4.))
                         .text_size(px(14.))
                         .text_color(color("--text-default"))
-                        .child("You can also access Decor decorations from the")
+                        .child(crate::ui::settings::i18n::tr(
+                            "You can also access Decor decorations from the",
+                            "Украшения Decor также доступны на странице",
+                        ))
                         .child(
                             div()
                                 .id("decor-profiles-link")
                                 .cursor_pointer()
                                 .text_color(color("--text-link"))
                                 .hover(|style| style.underline())
-                                .child("Profiles")
+                                .child(dc_intl::tr("Profiles"))
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.open_profile_editor(cx)),
                                 ),
                         )
-                        .child("page."),
+                        .child(crate::ui::settings::i18n::tr("page.", "")),
                 )
             })
             .into_any_element()

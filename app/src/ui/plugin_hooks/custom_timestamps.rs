@@ -25,42 +25,62 @@ thread_local! {
     static CARD: RefCell<CardState> = RefCell::new(CardState::default());
 }
 
-const FIELDS: [(&str, &str, &str); 8] = [
+const FIELDS: [(&str, &str, &str, &str, &str); 8] = [
     (
         "cozyFormat",
         "Cozy mode",
+        "Уютный режим",
         "Time format on messages in cozy mode",
+        "Формат времени для сообщений в уютном режиме",
     ),
     (
         "compactFormat",
         "Compact mode",
+        "Компактный режим",
         "Time format on compact mode messages",
+        "Формат времени для сообщений в компактном режиме",
     ),
     (
         "tooltipFormat",
         "Tooltip",
+        "Подсказка",
         "Time format on message timestamp tooltips",
+        "Формат времени во всплывающих подсказках сообщений",
     ),
     (
         "ariaLabelFormat",
         "Aria label",
+        "Метка доступности",
         "Time format on timestamp accessibility labels",
+        "Формат времени для меток доступности",
     ),
-    ("sameDayFormat", "Same day", "[calendar] format for today"),
+    (
+        "sameDayFormat",
+        "Same day",
+        "Сегодня",
+        "[calendar] format for today",
+        "[calendar] формат для сегодняшнего дня",
+    ),
     (
         "lastDayFormat",
         "Last day",
+        "Вчера",
         "[calendar] format for yesterday",
+        "[calendar] формат для вчерашнего дня",
     ),
     (
         "lastWeekFormat",
         "Last week",
+        "Прошлая неделя",
         "[calendar] format within the last week",
+        "[calendar] формат в пределах прошлой недели",
     ),
     (
         "sameElseFormat",
         "Older date",
+        "Более ранняя дата",
         "[calendar] format for older dates",
+        "[calendar] формат для более старых дат",
     ),
 ];
 
@@ -161,10 +181,19 @@ impl Root {
         let fmts = formats();
         let now = Local::now();
         let samples = [
-            ("Today", now),
-            ("Yesterday", now - Duration::days(1)),
-            ("Last week", now - Duration::days(4)),
-            ("Older", now - Duration::days(31)),
+            (crate::ui::settings::i18n::tr("Today", "Сегодня"), now),
+            (
+                crate::ui::settings::i18n::tr("Yesterday", "Вчера"),
+                now - Duration::days(1),
+            ),
+            (
+                crate::ui::settings::i18n::tr("Last week", "На прошлой неделе"),
+                now - Duration::days(4),
+            ),
+            (
+                crate::ui::settings::i18n::tr("Older", "Раньше"),
+                now - Duration::days(31),
+            ),
         ];
         let preview_rows: Vec<AnyElement> = samples
             .into_iter()
@@ -196,7 +225,7 @@ impl Root {
         let field_rows: Vec<AnyElement> = FIELDS
             .iter()
             .enumerate()
-            .map(|(idx, (_, label, desc))| {
+            .map(|(idx, (_, label_en, label_ru, desc_en, desc_ru))| {
                 let val = read_field(&fmts, idx);
                 let editor = format_editor(cx, idx, val);
                 let focus = gpui::Focusable::focus_handle(editor.read(cx), cx);
@@ -209,13 +238,13 @@ impl Root {
                             .text_size(px(14.))
                             .font_weight(FontWeight(500.))
                             .text_color(color("--text-strong"))
-                            .child(*label),
+                            .child(crate::ui::settings::i18n::tr(label_en, label_ru)),
                     )
                     .child(
                         div()
                             .text_size(px(12.))
                             .text_color(color("--text-muted"))
-                            .child(*desc),
+                            .child(crate::ui::settings::i18n::tr(desc_en, desc_ru)),
                     )
                     .child(
                         div()
@@ -255,7 +284,10 @@ impl Root {
                             .text_size(px(13.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("Live Preview (supports Moment tokens plus [calendar] and [relative])"),
+                            .child(crate::ui::settings::i18n::tr(
+                                "Live Preview (supports Moment tokens plus [calendar] and [relative])",
+                                "Предпросмотр (токены Moment, а также [calendar] и [relative])",
+                            )),
                     )
                     .children(preview_rows),
             )
@@ -275,7 +307,10 @@ impl Root {
                     .text_size(px(13.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--control-secondary-text-default"))
-                    .child("Reset Formats to Defaults")
+                    .child(crate::ui::settings::i18n::tr(
+                        "Reset Formats to Defaults",
+                        "Сбросить форматы по умолчанию",
+                    ))
                     .on_click(cx.listener(|_, _, _, cx| {
                         let defaults = reset_formats();
                         CARD.with(|c| {

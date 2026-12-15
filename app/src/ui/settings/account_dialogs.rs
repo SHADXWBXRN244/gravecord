@@ -2442,7 +2442,10 @@ impl Root {
                     .flex()
                     .flex_col()
                     .child(label(dc_intl::tr("Download Backup Codes")))
-                    .child(muted().child("Without your backup codes, you are at risk of losing your account permanently if you lose access to your authenticator! Save these somewhere safe on and off your device to reduce the risk of losing your account!"))
+                    .child(muted().child(super::i18n::tr(
+                        "Without your backup codes, you are at risk of losing your account permanently if you lose access to your authenticator! Save these somewhere safe on and off your device to reduce the risk of losing your account!",
+                        "Без резервных кодов вы рискуете навсегда потерять доступ к аккаунту, если потеряете устройство с аутентификатором! Сохраните их в надёжном месте.",
+                    )))
                     .child(div().flex().child(download)),
             )
             .into_any_element()

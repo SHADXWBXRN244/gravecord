@@ -177,7 +177,11 @@ impl Root {
             });
             ed.update(cx, |ed, _| {
                 ed.set_placeholder(
-                    "Search Google Fonts (e.g. Inter, JetBrains Mono, Comic Neue)...".to_owned(),
+                    crate::ui::settings::i18n::tr(
+                        "Search Google Fonts (e.g. Inter, JetBrains Mono, Comic Neue)...",
+                        "Поиск Google Fonts (напр. Inter, JetBrains Mono, Comic Neue)...",
+                    )
+                    .to_owned(),
                 );
             });
             cx.subscribe(&ed, |this, _, event: &EditorEvent, cx| {
@@ -226,10 +230,19 @@ impl Root {
                         div()
                             .text_size(px(13.))
                             .text_color(color("--text-default"))
-                            .child(format!("Load \"{typed}\" directly from Google Fonts")),
+                            .child(if crate::ui::settings::i18n::is_ru() {
+                                format!("Загрузить «{typed}» напрямую из Google Fonts")
+                            } else {
+                                format!("Load \"{typed}\" directly from Google Fonts")
+                            }),
                     )
                     .child(
-                        super::action_chip("font-loader-load-direct", "Load Font", true, false)
+                        super::action_chip(
+                            "font-loader-load-direct",
+                            crate::ui::settings::i18n::tr("Load Font", "Загрузить шрифт"),
+                            true,
+                            false,
+                        )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.apply_google_font(&typed_click, cx);
                             })),
@@ -242,11 +255,11 @@ impl Root {
                 is_family_loaded(&entry.family) || !load_cached_faces(&entry.family).is_empty();
             let fam_click = entry.family.clone();
             let status_text = if is_loading.as_deref() == Some(entry.family.as_str()) {
-                "Loading...".to_owned()
+                crate::ui::settings::i18n::tr("Loading...", "Загрузка...").to_owned()
             } else if is_selected {
-                "Active".to_owned()
+                crate::ui::settings::i18n::tr("Active", "Активен").to_owned()
             } else if loaded {
-                "Cached".to_owned()
+                crate::ui::settings::i18n::tr("Cached", "В кэше").to_owned()
             } else {
                 entry.category.clone()
             };
@@ -309,7 +322,13 @@ impl Root {
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
                             .child(if active.is_empty() {
-                                "Active Font: Default (gg sans)".to_owned()
+                                crate::ui::settings::i18n::tr(
+                                    "Active Font: Default (gg sans)",
+                                    "Активный шрифт: по умолчанию (gg sans)",
+                                )
+                                .to_owned()
+                            } else if crate::ui::settings::i18n::is_ru() {
+                                format!("Активный шрифт: {active}")
                             } else {
                                 format!("Active Font: {active}")
                             }),
@@ -321,7 +340,11 @@ impl Root {
                             .child(
                                 super::action_chip(
                                     "font-loader-refresh-catalog",
-                                    format!("Sync Catalog ({catalog_len})"),
+                                    if crate::ui::settings::i18n::is_ru() {
+                                        format!("Синхр. каталог ({catalog_len})")
+                                    } else {
+                                        format!("Sync Catalog ({catalog_len})")
+                                    },
                                     false,
                                     false,
                                 )
@@ -332,7 +355,11 @@ impl Root {
                                             url: METADATA_URL.to_owned(),
                                         });
                                         this.put_app_toast(
-                                            "Fetching Google Fonts catalog...".to_owned(),
+                                            crate::ui::settings::i18n::tr(
+                                                "Fetching Google Fonts catalog...",
+                                                "Загрузка каталога Google Fonts...",
+                                            )
+                                            .to_owned(),
                                             false,
                                             cx,
                                         );
@@ -343,7 +370,10 @@ impl Root {
                                 row.child(
                                     super::action_chip(
                                         "font-loader-reset",
-                                        "Reset Default",
+                                        crate::ui::settings::i18n::tr(
+                                            "Reset Default",
+                                            "Сбросить по умолчанию",
+                                        ),
                                         false,
                                         false,
                                     )

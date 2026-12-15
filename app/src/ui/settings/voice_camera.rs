@@ -578,7 +578,10 @@ impl Root {
                         .text_size(px(12.))
                         .line_height(px(16.))
                         .text_color(color("--text-subtle"))
-                        .child("Looking for more camera options? ")
+                        .child(super::i18n::tr(
+                            "Looking for more camera options? ",
+                            "Ищете дополнительные настройки камеры? ",
+                        ))
                         .child(
                             div()
                                 .id("camera-system-settings")
@@ -586,7 +589,10 @@ impl Root {
                                 .text_color(color("--text-link"))
                                 .hover(|style| style.underline())
                                 .on_click(|_, _, cx| cx.open_url("ms-settings:camera"))
-                                .child("Check out your system camera settings."),
+                                .child(super::i18n::tr(
+                                    "Check out your system camera settings.",
+                                    "Откройте системные параметры камеры.",
+                                )),
                         ),
                 )
             })

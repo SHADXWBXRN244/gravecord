@@ -348,7 +348,10 @@ impl Root {
                     .text_size(px(14.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("Hidden Servers"),
+                    .child(crate::ui::settings::i18n::tr(
+                        "Hidden Servers",
+                        "Скрытые серверы",
+                    )),
             )
             .child(self.hidden_servers_list_ui("hs-card", cx))
             .when(count > 0, |this| {
@@ -367,7 +370,10 @@ impl Root {
                         .text_size(px(13.))
                         .font_weight(FontWeight(600.))
                         .text_color(color("--text-feedback-critical"))
-                        .child("Reset Hidden Servers")
+                        .child(crate::ui::settings::i18n::tr(
+                            "Reset Hidden Servers",
+                            "Сбросить скрытые серверы",
+                        ))
                         .on_click(cx.listener(|_, _, _, cx| {
                             clear_all();
                             cx.notify();

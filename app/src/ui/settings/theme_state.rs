@@ -412,7 +412,11 @@ impl Root {
         let light = wanted.theme == LIGHT;
         let preset = match self.custom_wanted() {
             Some(custom) => crate::plugins::quick_theme_switcher::CustomThemePreset {
-                name: format!("Custom {}", chrono::Local::now().format("%H%M%S")),
+                name: format!(
+                    "{} {}",
+                    super::i18n::tr("Custom", "Своя"),
+                    chrono::Local::now().format("%H%M%S")
+                ),
                 colors: custom
                     .colors
                     .iter()
@@ -425,7 +429,11 @@ impl Root {
                 light,
             },
             None => crate::plugins::quick_theme_switcher::CustomThemePreset {
-                name: format!("Saved Palette {}", chrono::Local::now().format("%H%M%S")),
+                name: format!(
+                    "{} {}",
+                    super::i18n::tr("Saved Palette", "Сохранённая палитра"),
+                    chrono::Local::now().format("%H%M%S")
+                ),
                 colors: vec![0x0058_65f2],
                 angle: 0.0,
                 base_mix: 74.0,
@@ -442,7 +450,12 @@ impl Root {
             if let Ok(text) = serde_json::to_string_pretty(&preset)
                 && std::fs::write(&path, text).is_ok()
             {
-                self.put_app_toast(format!("Saved theme to {}", path.display()), true, cx);
+                let msg = if super::i18n::is_ru() {
+                    format!("Тема сохранена в {}", path.display())
+                } else {
+                    format!("Saved theme to {}", path.display())
+                };
+                self.put_app_toast(msg, true, cx);
             }
         }
     }
@@ -755,8 +768,8 @@ impl Root {
             .grid_cols(2)
             .gap(px(24.))
             .items_start()
-            .child(side(true, "Light Mode", cx))
-            .child(side(false, "Dark Mode", cx))
+            .child(side(true, dc_intl::tr("Light Mode"), cx))
+            .child(side(false, dc_intl::tr("Dark Mode"), cx))
             .into_any_element()
     }
 

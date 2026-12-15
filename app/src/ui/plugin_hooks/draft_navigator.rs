@@ -435,10 +435,22 @@ impl Root {
                 div()
                     .text_size(px(13.))
                     .text_color(color("--text-muted"))
-                    .child("Search unsent drafts across servers and DMs."),
+                    .child(crate::ui::settings::i18n::tr(
+                        "Search unsent drafts across servers and DMs.",
+                        "Поиск неотправленных черновиков по серверам и ЛС.",
+                    )),
             )
             .child(
-                action_chip("draft-nav-card-open", "Open Draft Navigator", true, false).on_click(
+                action_chip(
+                    "draft-nav-card-open",
+                    crate::ui::settings::i18n::tr(
+                        "Open Draft Navigator",
+                        "Открыть навигатор черновиков",
+                    ),
+                    true,
+                    false,
+                )
+                .on_click(
                     cx.listener(|this, _, window, cx| {
                         this.open_draft_navigator(window, cx);
                     }),

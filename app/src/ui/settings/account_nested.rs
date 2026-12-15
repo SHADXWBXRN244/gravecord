@@ -463,7 +463,7 @@ impl Root {
             .font_weight(FontWeight(500.))
             .text_color(color("--text-strong"))
             .child(
-                div().flex().child("Your account is ").child(
+                div().flex().child(super::i18n::tr("Your account is ", "Статус аккаунта: ")).child(
                     div()
                         .font_weight(FontWeight(600.))
                         .text_color(color(shown.track_color()))
@@ -1005,7 +1005,10 @@ impl Root {
                             .line_height(px(18.))
                             .font_weight(FontWeight(500.))
                             .text_color(color("--text-default"))
-                            .child("CONNECTED TEENS \u{2014} 0 OF 8"),
+                            .child(super::i18n::tr(
+                                "CONNECTED TEENS \u{2014} 0 OF 8",
+                                "ПОДКЛЮЧЁННЫЕ ПОДРОСТКИ \u{2014} 0 ИЗ 8",
+                            )),
                     )
                     .child(div().p(px(32.)).flex().justify_center().child(muted(
                         dc_intl::tr("No family members connected yet."),

@@ -6,6 +6,7 @@
 //! running or failed, the download's progress, Restart to Update once it is verified, and the channel (Stable, or
 //! Nightly for every tester build). Report a Bug names the log files and who to send them to.
 
+use super::i18n::{is_ru, tr};
 use super::render::radio_dot;
 use super::{ButtonKind, button, color, divider};
 use crate::ui::Root;
@@ -106,60 +107,135 @@ fn checked_at(seconds: u64) -> String {
     chrono::Local
         .timestamp_opt(seconds as i64, 0)
         .single()
-        .map(|time| format!("Last checked at {}.", time.format("%H:%M")))
+        .map(|time| {
+            let hhmm = time.format("%H:%M");
+            if is_ru() {
+                format!("Последняя проверка в {hhmm}.")
+            } else {
+                format!("Last checked at {hhmm}.")
+            }
+        })
         .unwrap_or_default()
 }
 
 /// The status line of the Updates page: its title and description, from the updater's state and status.
 pub(crate) fn status_text(state: &State, status: &updater::Status) -> (String, String) {
     let checked = status.last_checked.map(checked_at).unwrap_or_default();
+    let ru = is_ru();
     match state {
         State::Ready { version } => {
             let desc = if let Some((done, total)) = status.progress {
-                format!(
-                    "Downloading newer version ({}% of {:.1} MB). Restart to install {version}.",
-                    done.saturating_mul(100) / total.max(1),
-                    total as f64 / 1_000_000.
-                )
+                let pct = done.saturating_mul(100) / total.max(1);
+                let mb = total as f64 / 1_000_000.;
+                if ru {
+                    format!(
+                        "Загрузка новой версии ({pct}% из {mb:.1} МБ). Перезапустите клиент для установки {version}."
+                    )
+                } else {
+                    format!(
+                        "Downloading newer version ({pct}% of {mb:.1} MB). Restart to install {version}."
+                    )
+                }
             } else if status.checking {
-                "Checking for a newer update... Restart to install this version.".to_owned()
+                tr(
+                    "Checking for a newer update... Restart to install this version.",
+                    "Проверка более нового обновления... Перезапустите клиент, чтобы установить эту версию.",
+                )
+                .to_owned()
             } else if let Some(error) = &status.error {
-                format!("Restart to install it. Last check failed: {error}. {checked}")
-                    .trim()
-                    .to_owned()
+                if ru {
+                    format!("Перезапустите клиент для установки. Ошибка последней проверки: {error}. {checked}")
+                } else {
+                    format!("Restart to install it. Last check failed: {error}. {checked}")
+                }
+                .trim()
+                .to_owned()
             } else if status.last_checked.is_some() {
-                format!("Restart to install it. Shadowcord opens again on its own. {checked}")
+                if ru {
+                    format!("Перезапустите клиент для установки. Shadowcord откроется снова автоматически. {checked}")
+                } else {
+                    format!("Restart to install it. Shadowcord opens again on its own. {checked}")
+                }
             } else {
-                "Restart to install it. Shadowcord opens again on its own.".to_owned()
+                tr(
+                    "Restart to install it. Shadowcord opens again on its own.",
+                    "Перезапустите клиент для установки. Shadowcord откроется снова автоматически.",
+                )
+                .to_owned()
             };
-            (format!("Version {version} is ready"), desc)
+            let title = if ru {
+                format!("Версия {version} готова")
+            } else {
+                format!("Version {version} is ready")
+            };
+            (title, desc)
         }
         State::Downloading { version } => {
             let progress = status.progress.map_or(String::new(), |(done, total)| {
-                format!(
-                    " {}% of {:.1} MB.",
-                    done.saturating_mul(100) / total.max(1),
-                    total as f64 / 1_000_000.
-                )
+                let pct = done.saturating_mul(100) / total.max(1);
+                let mb = total as f64 / 1_000_000.;
+                if ru {
+                    format!(" {pct}% из {mb:.1} МБ.")
+                } else {
+                    format!(" {pct}% of {mb:.1} MB.")
+                }
             });
-            (format!("Downloading version {version}"), format!("Checked and verified before it can be installed.{progress}"))
+            let title = if ru {
+                format!("Загрузка версии {version}")
+            } else {
+                format!("Downloading version {version}")
+            };
+            let desc = format!(
+                "{}{progress}",
+                tr(
+                    "Checked and verified before it can be installed.",
+                    "Проверяется подпись перед установкой."
+                )
+            );
+            (title, desc)
         }
-        State::NotAvailable if status.checking => ("Checking for updates".to_owned(), String::new()),
+        State::NotAvailable if status.checking => (
+            tr("Checking for updates", "Проверка обновлений").to_owned(),
+            String::new(),
+        ),
         State::NotAvailable if status.not_installed && cfg!(target_os = "linux") => (
-            "Updates need the AppImage".to_owned(),
-            "This copy was not started from the AppImage, so it is updated by the package or archive it came from.".to_owned(),
+            tr("Updates need the AppImage", "Для обновлений нужен AppImage").to_owned(),
+            tr(
+                "This copy was not started from the AppImage, so it is updated by the package or archive it came from.",
+                "Эта копия запущена не из AppImage, поэтому она обновляется через пакет или архив.",
+            )
+            .to_owned(),
         ),
         State::NotAvailable if status.not_installed => (
-            "Updates need the installed app".to_owned(),
-            "This copy was not started from an install (shadowcord-setup.exe), so it cannot replace itself.".to_owned(),
+            tr(
+                "Updates need the installed app",
+                "Для обновлений нужна установленная версия",
+            )
+            .to_owned(),
+            tr(
+                "This copy was not started from an install (shadowcord-setup.exe), so it cannot replace itself.",
+                "Эта копия не установлена через shadowcord-setup.exe (portable), поэтому не может обновиться автоматически.",
+            )
+            .to_owned(),
         ),
         State::NotAvailable => match &status.error {
             Some(error) => (
-                "The last check failed".to_owned(),
+                tr("The last check failed", "Последняя проверка не удалась").to_owned(),
                 format!("{error}. {checked}").trim().to_owned(),
             ),
-            None if status.last_checked.is_some() => ("Shadowcord is up to date".to_owned(), checked),
-            None => ("Updates are checked every hour".to_owned(), String::new()),
+            None if status.last_checked.is_some() => (
+                tr("Shadowcord is up to date", "Установлена актуальная версия Shadowcord")
+                    .to_owned(),
+                checked,
+            ),
+            None => (
+                tr(
+                    "Updates are checked every hour",
+                    "Обновления проверяются каждый час",
+                )
+                .to_owned(),
+                String::new(),
+            ),
         },
     }
 }
@@ -171,20 +247,29 @@ pub(crate) fn report_files() -> Vec<(&'static str, &'static str, PathBuf, bool)>
     };
     vec![
         (
-            "App logs",
-            "What the app did, one file per start (the newest five are kept).",
+            tr("App logs", "Логи приложения"),
+            tr(
+                "What the app did, one file per start (the newest five are kept).",
+                "Журнал работы приложения: один файл на запуск (хранятся 5 последних).",
+            ),
             crate::logging::tester_folder().unwrap_or_else(|| data.join("logs")),
             true,
         ),
         (
-            "Crash log",
-            "Written when the app closes on an error.",
+            tr("Crash log", "Лог сбоев"),
+            tr(
+                "Written when the app closes on an error.",
+                "Записывается при аварийном завершении работы.",
+            ),
             data.join("panic.log"),
             false,
         ),
         (
-            "Voice logs",
-            "Written while Debug Logging is on in Voice & Video > Advanced.",
+            tr("Voice logs", "Логи голоса"),
+            tr(
+                "Written while Debug Logging is on in Voice & Video > Advanced.",
+                "Записываются, когда в разделе «Голос и видео > Расширенные» включён журнал отладки.",
+            ),
             data.join("voice"),
             true,
         ),
@@ -210,7 +295,11 @@ impl Root {
         let status = updater::status();
         let (title, description) = status_text(&state, &status);
         let check = |cx: &mut Context<Self>| {
-            pressable("updates-check", "Check for Updates", ButtonKind::Secondary)
+            pressable(
+                "updates-check",
+                tr("Check for Updates", "Проверить обновления"),
+                ButtonKind::Secondary,
+            )
                 .when(status.checking, |this| this.opacity(0.5))
                 .on_click(cx.listener(|_, _, _, cx| {
                     updater::request_check();
@@ -221,7 +310,11 @@ impl Root {
         // A ready update keeps the check beside the restart: it can still be replaced by a newer one.
         let actions = match state {
             State::Ready { .. } => vec![
-                pressable("updates-restart", "Restart to Update", ButtonKind::Primary)
+                pressable(
+                    "updates-restart",
+                    tr("Restart to Update", "Перезапустить для обновления"),
+                    ButtonKind::Primary,
+                )
                     .on_click(cx.listener(|this, _, _, cx| this.update_clicked(cx)))
                     .into_any_element(),
                 check(cx),
@@ -233,8 +326,14 @@ impl Root {
             .flex()
             .items_center()
             .gap(px(8.))
-            .child(label(format!("Version {}", updater::current_version())))
-            .when(updater::tester_build(), |this| this.child(tag("TESTER")))
+            .child(label(format!(
+                "{} {}",
+                tr("Version", "Версия"),
+                updater::current_version()
+            )))
+            .when(updater::tester_build(), |this| {
+                this.child(tag(tr("TESTER", "ТЕСТ")))
+            })
             .into_any_element();
         let channel = updater::channel();
         let choice =
@@ -266,17 +365,28 @@ impl Root {
                     }))
                     .into_any_element()
             };
-        let feed = format!(
-            "Updates come from the releases of {}, and only {} signed with the release key is installed.",
-            updater::repository().trim_start_matches("https://"),
-            if cfg!(target_os = "linux") {
-                "an AppImage"
+        let repo = updater::repository().trim_start_matches("https://");
+        let feed = if is_ru() {
+            let pkg = if cfg!(target_os = "linux") {
+                "AppImage"
             } else {
-                "a setup"
-            }
-        );
+                "установщик"
+            };
+            format!(
+                "Обновления загружаются из релизов {repo}; устанавливается только {pkg}, подписанный ключом релиза."
+            )
+        } else {
+            format!(
+                "Updates come from the releases of {repo}, and only {} signed with the release key is installed.",
+                if cfg!(target_os = "linux") {
+                    "an AppImage"
+                } else {
+                    "a setup"
+                }
+            )
+        };
         vec![
-            heading("Updates"),
+            heading(tr("Updates", "Обновления")),
             div()
                 .flex()
                 .flex_col()
@@ -285,7 +395,7 @@ impl Root {
                 .child(row(title, description, actions))
                 .into_any_element(),
             divider(),
-            heading("Channel"),
+            heading(tr("Channel", "Канал обновлений")),
             div()
                 .flex()
                 .flex_col()
@@ -293,14 +403,17 @@ impl Root {
                 .child(choice(
                     "updates-channel-stable",
                     Channel::Stable,
-                    "Stable",
-                    "The releases everyone gets.",
+                    tr("Stable", "Стабильный"),
+                    tr("The releases everyone gets.", "Основные релизы для всех пользователей."),
                 ))
                 .child(choice(
                     "updates-channel-nightly",
                     Channel::Nightly,
-                    "Nightly",
-                    "Every tester build as soon as it is published. Newer, and with newer bugs: send them in from Report a Bug.",
+                    tr("Nightly", "Ночной (Nightly)"),
+                    tr(
+                        "Every tester build as soon as it is published. Newer, and with newer bugs: send them in from Report a Bug.",
+                        "Тестовые сборки сразу после публикации. Свежее, но возможны новые ошибки — отправляйте их через «Сообщить об ошибке».",
+                    ),
                 ))
                 .child(div().pt(px(8.)).child(subtle(feed)))
                 .into_any_element(),
@@ -316,19 +429,27 @@ impl Root {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(label("Something went wrong?"))
-            .child(subtle(format!(
-                "Open an issue on GitHub Issues (a free GitHub account is enough) and attach the files below, or send \
-                 them to {CONTACT} on Discord. Say what you did and what happened; a screenshot or video helps too. The \
-                 logs say what the app did; they hold no password or token."
-            )))
+            .child(label(tr("Something went wrong?", "Что-то пошло не так?")))
+            .child(subtle(if is_ru() {
+                format!(
+                    "Откройте тикет на GitHub Issues (достаточно бесплатного аккаунта) и приложите файлы ниже, либо отправьте их {CONTACT} в Discord. Опишите, что вы делали и что произошло; скриншот или видео тоже помогут. В логах нет паролей или токенов."
+                )
+            } else {
+                format!(
+                    "Open an issue on GitHub Issues (a free GitHub account is enough) and attach the files below, or send them to {CONTACT} on Discord. Say what you did and what happened; a screenshot or video helps too. The logs say what the app did; they hold no password or token."
+                )
+            }))
             .child(
                 div()
                     .flex()
                     .gap(px(8.))
                     .pt(px(4.))
                     .child(
-                        pressable("report-open-issues", "Open GitHub Issues", ButtonKind::Primary).on_click(
+                        pressable(
+                            "report-open-issues",
+                            tr("Open GitHub Issues", "Открыть GitHub Issues"),
+                            ButtonKind::Primary,
+                        ).on_click(
                             cx.listener(|_, _, _, cx| {
                                 if crate::storage::is_capture_run() {
                                     tracing::info!("report a bug: issues (capture no-op)");
@@ -339,10 +460,18 @@ impl Root {
                         ),
                     )
                     .child(
-                        pressable("report-copy-contact", "Copy Discord Username", ButtonKind::Secondary)
+                        pressable(
+                            "report-copy-contact",
+                            tr("Copy Discord Username", "Скопировать тег Discord"),
+                            ButtonKind::Secondary,
+                        )
                             .on_click(cx.listener(|this, _, _, cx| {
                                 cx.write_to_clipboard(ClipboardItem::new_string(CONTACT.to_owned()));
-                                this.put_app_toast("Copied!".to_owned(), true, cx);
+                                this.put_app_toast(
+                                    tr("Copied!", "Скопировано!").to_owned(),
+                                    true,
+                                    cx,
+                                );
                             })),
                     ),
             )
@@ -354,8 +483,12 @@ impl Root {
                 let shown = path.display().to_string();
                 let (open, copy) = (path.clone(), shown.clone());
                 let id = |name: &str| SharedString::from(format!("report-{name}-{index}"));
-                let description = if title == "App logs" && !logging {
-                    "Off: only tester builds keep one. Turn it on below, then do what went wrong again.".to_owned()
+                let description = if index == 0 && !logging {
+                    tr(
+                        "Off: only tester builds keep one. Turn it on below, then do what went wrong again.",
+                        "Отключено: в обычных сборках логи не сохраняются. Включите тумблер ниже и воспроизведите проблему.",
+                    )
+                    .to_owned()
                 } else {
                     format!("{about}\n{shown}")
                 };
@@ -365,15 +498,27 @@ impl Root {
                     vec![
                         div()
                             .id(id("open"))
-                            .child(button(id("open-button"), "Open Folder", ButtonKind::Secondary))
+                            .child(button(
+                                id("open-button"),
+                                tr("Open Folder", "Открыть папку"),
+                                ButtonKind::Secondary,
+                            ))
                             .on_click(cx.listener(move |_, _, _, cx| reveal(&open, cx)))
                             .into_any_element(),
                         div()
                             .id(id("copy"))
-                            .child(button(id("copy-button"), "Copy Path", ButtonKind::Secondary))
+                            .child(button(
+                                id("copy-button"),
+                                tr("Copy Path", "Копировать путь"),
+                                ButtonKind::Secondary,
+                            ))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
-                                this.put_app_toast("Copied!".to_owned(), true, cx);
+                                this.put_app_toast(
+                                    tr("Copied!", "Скопировано!").to_owned(),
+                                    true,
+                                    cx,
+                                );
                             }))
                             .into_any_element(),
                     ],
@@ -382,8 +527,11 @@ impl Root {
             .collect();
         let keep = (!updater::tester_build()).then(|| {
             row(
-                "Keep a log file",
-                "Tester builds always keep one. Here it starts now and on every start until it is turned off.",
+                tr("Keep a log file", "Сохранять файл логов"),
+                tr(
+                    "Tester builds always keep one. Here it starts now and on every start until it is turned off.",
+                    "В тестовых сборках запись включена всегда. Здесь запись включится сразу и будет работать при каждом запуске, пока вы её не отключите.",
+                ),
                 vec![
                     super::render::plain_switch(
                         "report-keep-log".into(),
@@ -396,7 +544,7 @@ impl Root {
             )
         });
         vec![
-            heading("Report a Bug"),
+            heading(tr("Report a Bug", "Сообщить об ошибке")),
             intro,
             div().h(px(24.)).into_any_element(),
             div()

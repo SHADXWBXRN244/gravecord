@@ -193,22 +193,40 @@ impl Root {
                                     .text_size(px(13.))
                                     .font_weight(FontWeight(600.))
                                     .text_color(color("--text-strong"))
-                                    .child("Lyrics Cache"),
+                                    .child(crate::ui::settings::i18n::tr(
+                                        "Lyrics Cache",
+                                        "Кэш текстов песен",
+                                    )),
                             )
                             .child(
                                 div()
                                     .text_size(px(12.))
                                     .text_color(color("--text-muted"))
-                                    .child(format!("{cached} cached track(s)")),
+                                    .child(if crate::ui::settings::i18n::is_ru() {
+                                        format!("Треков в кэше: {cached}")
+                                    } else {
+                                        format!("{cached} cached track(s)")
+                                    }),
                             ),
                     )
                     .child(
-                        action_chip("music-controls-purge-cache", "Purge Cache", false, false)
+                        action_chip(
+                            "music-controls-purge-cache",
+                            crate::ui::settings::i18n::tr("Purge Cache", "Очистить кэш"),
+                            false,
+                            false,
+                        )
                             .on_click(cx.listener(|_, _, _, cx| {
                                 clear_lyrics_cache();
                                 FAILED_LYRICS.with(|f| f.borrow_mut().clear());
                                 STATUS_NOTE.with(|s| {
-                                    *s.borrow_mut() = Some("Lyrics cache purged.".into());
+                                    *s.borrow_mut() = Some(
+                                        crate::ui::settings::i18n::tr(
+                                            "Lyrics cache purged.",
+                                            "Кэш текстов очищен.",
+                                        )
+                                        .into(),
+                                    );
                                 });
                                 cx.notify();
                             })),
@@ -227,16 +245,30 @@ impl Root {
                             .text_size(px(12.))
                             .font_weight(FontWeight(700.))
                             .text_color(color("--text-strong"))
-                            .child("Tidal Integration (TidaLuna)"),
+                            .child(crate::ui::settings::i18n::tr(
+                                "Tidal Integration (TidaLuna)",
+                                "Интеграция Tidal (TidaLuna)",
+                            )),
                     )
                     .child(
                         div()
                             .text_size(px(12.))
                             .text_color(color("--text-muted"))
-                            .child("Install TidaLuna, then in TidaLuna settings -> Plugin stores install @vmohammad/api and enable Show Tidal Player."),
+                            .child(crate::ui::settings::i18n::tr(
+                                "Install TidaLuna, then in TidaLuna settings -> Plugin stores install @vmohammad/api and enable Show Tidal Player.",
+                                "Установите TidaLuna, затем в настройках TidaLuna -> Plugin stores установите @vmohammad/api и включите Show Tidal Player.",
+                            )),
                     )
                     .child(
-                        action_chip("music-controls-tidaluna-link", "Open TidaLuna Guide", false, false)
+                        action_chip(
+                            "music-controls-tidaluna-link",
+                            crate::ui::settings::i18n::tr(
+                                "Open TidaLuna Guide",
+                                "Открыть гайд TidaLuna",
+                            ),
+                            false,
+                            false,
+                        )
                             .on_click(|_, _, cx| {
                                 cx.open_url("https://github.com/Inrixia/TidaLuna#installation");
                             }),

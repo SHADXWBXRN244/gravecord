@@ -172,7 +172,10 @@ impl Root {
                 .hover(|s| s.bg(color("--background-mod-subtle")))
                 .text_size(px(13.))
                 .text_color(color("--text-strong"))
-                .child("System Default Voice")
+                .child(crate::ui::settings::i18n::tr(
+                    "System Default Voice",
+                    "Голос системы по умолчанию",
+                ))
                 .on_click(cx.listener(|_, _, _, cx| {
                     set_selected_voice_id(None);
                     cx.notify();
@@ -206,7 +209,9 @@ impl Root {
         }
 
         let speak_preview = |event: VoiceEvent| {
-            let text = format_message(event, &cfg, "Sample User", "Sample User", false, "General");
+            let sample_user = crate::ui::settings::i18n::tr("Sample User", "Пользователь");
+            let sample_ch = crate::ui::settings::i18n::tr("General", "Общий");
+            let text = format_message(event, &cfg, sample_user, sample_user, false, sample_ch);
             (text, cfg.rate, cfg.volume)
         };
         let (join_txt, rate, vol) = speak_preview(VoiceEvent::Join);
@@ -234,10 +239,18 @@ impl Root {
                             .text_size(px(13.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("TTS Voice & Preview"),
+                            .child(crate::ui::settings::i18n::tr(
+                                "TTS Voice & Preview",
+                                "Голос TTS и предпрослушивание",
+                            )),
                     )
                     .child(
-                        action_chip("vcn-refresh-voices", "Refresh Voices", false, false).on_click(
+                        action_chip(
+                            "vcn-refresh-voices",
+                            crate::ui::settings::i18n::tr("Refresh Voices", "Обновить голоса"),
+                            false,
+                            false,
+                        ).on_click(
                             cx.listener(|this, _, _, cx| {
                                 this.speech.refresh_voices();
                                 cx.notify();
@@ -252,7 +265,12 @@ impl Root {
                     .flex_wrap()
                     .gap(px(6.))
                     .child(
-                        action_chip("vcn-test-join", "Test Join", false, false).on_click(
+                        action_chip(
+                            "vcn-test-join",
+                            crate::ui::settings::i18n::tr("Test Join", "Тест: вход"),
+                            false,
+                            false,
+                        ).on_click(
                             cx.listener(move |this, _, _, _| {
                                 this.speech.speak_with(
                                     join_txt.clone(),
@@ -264,7 +282,12 @@ impl Root {
                         ),
                     )
                     .child(
-                        action_chip("vcn-test-leave", "Test Leave", false, false).on_click(
+                        action_chip(
+                            "vcn-test-leave",
+                            crate::ui::settings::i18n::tr("Test Leave", "Тест: выход"),
+                            false,
+                            false,
+                        ).on_click(
                             cx.listener(move |this, _, _, _| {
                                 this.speech.speak_with(
                                     leave_txt.clone(),
@@ -276,7 +299,12 @@ impl Root {
                         ),
                     )
                     .child(
-                        action_chip("vcn-test-move", "Test Move", false, false).on_click(
+                        action_chip(
+                            "vcn-test-move",
+                            crate::ui::settings::i18n::tr("Test Move", "Тест: перемещение"),
+                            false,
+                            false,
+                        ).on_click(
                             cx.listener(move |this, _, _, _| {
                                 this.speech.speak_with(
                                     move_txt.clone(),
@@ -288,7 +316,12 @@ impl Root {
                         ),
                     )
                     .child(
-                        action_chip("vcn-test-mute", "Test Mute", false, false).on_click(
+                        action_chip(
+                            "vcn-test-mute",
+                            crate::ui::settings::i18n::tr("Test Mute", "Тест: микрофон"),
+                            false,
+                            false,
+                        ).on_click(
                             cx.listener(move |this, _, _, _| {
                                 this.speech.speak_with(
                                     mute_txt.clone(),
@@ -300,7 +333,13 @@ impl Root {
                         ),
                     )
                     .child(
-                        action_chip("vcn-test-deaf", "Test Deafen", false, false).on_click(
+                        action_chip(
+                            "vcn-test-deaf",
+                            crate::ui::settings::i18n::tr("Test Deafen", "Тест: звук"),
+                            false,
+                            false,
+                        )
+                        .on_click(
                             cx.listener(move |this, _, _, _| {
                                 this.speech.speak_with(
                                     deaf_txt.clone(),

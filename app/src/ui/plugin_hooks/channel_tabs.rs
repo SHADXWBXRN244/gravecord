@@ -1014,9 +1014,15 @@ impl Root {
                 div()
                     .text_size(px(12.))
                     .text_color(color("--text-muted"))
-                    .child(format!(
-                        "{tab_count} open tab(s), {preset_count} saved preset tab(s), {bm_count} bookmark(s)."
-                    )),
+                    .child(if crate::ui::settings::i18n::is_ru() {
+                        format!(
+                            "Открыто вкладок: {tab_count}, пресетов: {preset_count}, закладок: {bm_count}."
+                        )
+                    } else {
+                        format!(
+                            "{tab_count} open tab(s), {preset_count} saved preset tab(s), {bm_count} bookmark(s)."
+                        )
+                    }),
             )
             .child(
                 div()
@@ -1024,36 +1030,64 @@ impl Root {
                     .items_center()
                     .gap(px(8.))
                     .child(
-                        action_chip("ct-save-preset", "Save Current Tabs as Preset", true, false)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                STATE.with(|c| {
-                                    let mut st = c.borrow_mut();
-                                    st.preset_tabs = st
-                                        .tabs
-                                        .iter()
-                                        .map(|t| PersistedTab {
-                                            guild_id: t.guild_id,
-                                            channel_id: t.channel_id,
-                                            pinned: t.pinned,
-                                            compact: t.compact,
-                                        })
-                                        .collect();
-                                });
-                                if let Some(a) = acc {
-                                    save_to_storage(a);
-                                }
-                                this.show_success_toast("Saved startup tab preset.".to_owned(), cx);
-                                cx.notify();
-                            })),
+                        action_chip(
+                            "ct-save-preset",
+                            crate::ui::settings::i18n::tr(
+                                "Save Current Tabs as Preset",
+                                "Сохранить вкладки как пресет",
+                            ),
+                            true,
+                            false,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            STATE.with(|c| {
+                                let mut st = c.borrow_mut();
+                                st.preset_tabs = st
+                                    .tabs
+                                    .iter()
+                                    .map(|t| PersistedTab {
+                                        guild_id: t.guild_id,
+                                        channel_id: t.channel_id,
+                                        pinned: t.pinned,
+                                        compact: t.compact,
+                                    })
+                                    .collect();
+                            });
+                            if let Some(a) = acc {
+                                save_to_storage(a);
+                            }
+                            this.show_success_toast(
+                                crate::ui::settings::i18n::tr(
+                                    "Saved startup tab preset.",
+                                    "Пресет стартовых вкладок сохранён.",
+                                )
+                                .to_owned(),
+                                cx,
+                            );
+                            cx.notify();
+                        })),
                     )
                     .child(
-                        action_chip("ct-clear-preset", "Clear Preset", false, false).on_click(
+                        action_chip(
+                            "ct-clear-preset",
+                            crate::ui::settings::i18n::tr("Clear Preset", "Очистить пресет"),
+                            false,
+                            false,
+                        )
+                        .on_click(
                             cx.listener(move |this, _, _, cx| {
                                 STATE.with(|c| c.borrow_mut().preset_tabs.clear());
                                 if let Some(a) = acc {
                                     save_to_storage(a);
                                 }
-                                this.show_success_toast("Cleared startup tab preset.".to_owned(), cx);
+                                this.show_success_toast(
+                                    crate::ui::settings::i18n::tr(
+                                        "Cleared startup tab preset.",
+                                        "Пресет стартовых вкладок очищен.",
+                                    )
+                                    .to_owned(),
+                                    cx,
+                                );
                                 cx.notify();
                             }),
                         ),

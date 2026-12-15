@@ -1016,9 +1016,15 @@ impl Root {
                         action_chip(
                             "rdb-auth-btn",
                             if tok.is_some() {
-                                "Reauthorize ReviewDB"
+                                crate::ui::settings::i18n::tr(
+                                    "Reauthorize ReviewDB",
+                                    "Переавторизовать ReviewDB",
+                                )
                             } else {
-                                "Authorize ReviewDB"
+                                crate::ui::settings::i18n::tr(
+                                    "Authorize ReviewDB",
+                                    "Авторизовать ReviewDB",
+                                )
                             },
                             true,
                             false,
@@ -1029,7 +1035,7 @@ impl Root {
                     )
                     .when(tok.is_some(), |row| {
                         row.child(
-                            action_chip("rdb-logout-btn", "Log Out", false, false).on_click(
+                            action_chip("rdb-logout-btn", dc_intl::tr("Log Out"), false, false).on_click(
                                 cx.listener(|this, _, _, cx| {
                                     if let Some(me) =
                                         this.stores.current_user.as_ref().map(|u| u.id)
@@ -1047,7 +1053,15 @@ impl Root {
                             ),
                         )
                         .child(
-                            action_chip("rdb-load-blocks-btn", "Blocked Users", false, false)
+                            action_chip(
+                                "rdb-load-blocks-btn",
+                                crate::ui::settings::i18n::tr(
+                                    "Blocked Users",
+                                    "Заблокированные",
+                                ),
+                                false,
+                                false,
+                            )
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     if let Some(t) = token_for(this) {
                                         let _ = this.requests.send(Request::PluginRawService {
@@ -1080,7 +1094,10 @@ impl Root {
                                 div()
                                     .text_size(px(12.))
                                     .text_color(color("--text-muted"))
-                                    .child("No blocked ReviewDB users."),
+                                    .child(crate::ui::settings::i18n::tr(
+                                        "No blocked ReviewDB users.",
+                                        "Нет заблокированных пользователей ReviewDB.",
+                                    )),
                             )
                         })
                         .children(users.into_iter().map(|(uid, uname)| {
@@ -1100,7 +1117,10 @@ impl Root {
                                         .cursor_pointer()
                                         .text_size(px(12.))
                                         .text_color(color("--text-link"))
-                                        .child("Unblock")
+                                        .child(crate::ui::settings::i18n::tr(
+                                            "Unblock",
+                                            "Разблокировать",
+                                        ))
                                         .on_click(cx.listener(move |this, _, _, _| {
                                             if let Some(t) = token_for(this) {
                                                 let _ =

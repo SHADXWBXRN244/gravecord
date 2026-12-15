@@ -298,12 +298,24 @@ impl Root {
                 div()
                     .text_size(px(13.))
                     .text_color(color("--text-muted"))
-                    .child(format!(
-                        "{total} saved preset(s). Open Edit Profiles to save or load presets."
-                    )),
+                    .child(if crate::ui::settings::i18n::is_ru() {
+                        format!(
+                            "Сохранённых пресетов: {total}. Откройте «Редактировать профили», чтобы сохранить или загрузить пресеты."
+                        )
+                    } else {
+                        format!(
+                            "{total} saved preset(s). Open Edit Profiles to save or load presets."
+                        )
+                    }),
             )
             .child(
-                super::action_chip("ps-open-editor", "Edit Profiles", false, false).on_click(
+                super::action_chip(
+                    "ps-open-editor",
+                    crate::ui::settings::i18n::tr("Edit Profiles", "Редактировать профили"),
+                    false,
+                    false,
+                )
+                .on_click(
                     cx.listener(|this, _, _, cx| {
                         this.open_profile_editor(cx);
                     }),

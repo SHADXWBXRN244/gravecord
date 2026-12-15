@@ -238,7 +238,7 @@ impl Root {
                             .text_size(px(12.))
                             .font_weight(FontWeight(500.))
                             .text_color(color("--control-secondary-text-default"))
-                            .child("Apply")
+                            .child(crate::ui::settings::i18n::tr("Apply", "Применить"))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.apply_status_preset(preset_apply.clone(), cx);
                             })),
@@ -256,7 +256,7 @@ impl Root {
                             .border_color(color("--control-secondary-border-default"))
                             .text_size(px(12.))
                             .text_color(color("--text-feedback-critical"))
-                            .child("Delete")
+                            .child(crate::ui::settings::i18n::tr("Delete", "Удалить"))
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 remove_preset(&remove_id);
                                 cx.notify();
@@ -275,14 +275,20 @@ impl Root {
                     .text_size(px(14.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("Saved Status Presets"),
+                    .child(crate::ui::settings::i18n::tr(
+                        "Saved Status Presets",
+                        "Сохранённые пресеты статуса",
+                    )),
             )
             .when(rows.is_empty(), |col| {
                 col.child(
                     div()
                         .text_size(px(13.))
                         .text_color(color("--text-muted"))
-                        .child("No saved status presets yet. Use Keep inside Edit Custom Status."),
+                        .child(crate::ui::settings::i18n::tr(
+                            "No saved status presets yet. Use Keep inside Edit Custom Status.",
+                            "Сохранённых пресетов статуса пока нет. Нажмите «Сохранить» при изменении статуса.",
+                        )),
                 )
             })
             .children(rows)

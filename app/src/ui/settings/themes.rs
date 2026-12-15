@@ -2,6 +2,7 @@
 //! and runtime hooks for remote `@import`/font/wallpaper fetches, hot-reload, and font registration.
 
 use super::client_theme::solid;
+use super::i18n::{is_ru, tr};
 use super::{ButtonKind, button, color, divider, render};
 use crate::editor::{Editor, EditorEvent};
 use crate::net::Request;
@@ -44,9 +45,9 @@ impl ThemesTab {
 
     fn label(self) -> &'static str {
         match self {
-            Self::Local => "Local Themes",
-            Self::Store => "Theme Store",
-            Self::Online => "Online Themes",
+            Self::Local => tr("Local Themes", "Локальные темы"),
+            Self::Store => tr("Theme Store", "Магазин тем"),
+            Self::Online => tr("Online Themes", "Онлайн-темы"),
             Self::QuickCss => "QuickCSS",
         }
     }
@@ -66,8 +67,8 @@ impl StoreFilter {
 
     fn label(self) -> &'static str {
         match self {
-            Self::All => "All",
-            Self::Curated => "Verified",
+            Self::All => tr("All", "Все"),
+            Self::Curated => tr("Verified", "Проверенные"),
             Self::BetterDiscord => "BetterDiscord",
             Self::GitHub => "GitHub",
         }
@@ -183,7 +184,7 @@ fn subtle(text: impl Into<SharedString>) -> gpui::Div {
 
 fn small_btn(
     id: impl Into<SharedString>,
-    label: &'static str,
+    label: impl Into<SharedString>,
     kind: ButtonKind,
 ) -> gpui::Stateful<gpui::Div> {
     let elem_id: SharedString = id.into();
@@ -365,7 +366,11 @@ impl Root {
                         }
                     }
                     None => {
-                        let msg = format!("No .theme.css file found in {}", target.repo);
+                        let msg = if is_ru() {
+                            format!("В {} не найден файл .theme.css", target.repo)
+                        } else {
+                            format!("No .theme.css file found in {}", target.repo)
+                        };
                         if let Some(slug) = target.install_slug {
                             UI_STATE.with(|s| {
                                 s.borrow_mut().installing_ids.remove(&slug);
@@ -403,7 +408,13 @@ impl Root {
                             p.error = None;
                         }
                         None => {
-                            p.error = Some(err.unwrap_or_else(|| "Failed to load theme CSS for preview.".to_owned()));
+                            p.error = Some(err.unwrap_or_else(|| {
+                                tr(
+                                    "Failed to load theme CSS for preview.",
+                                    "Не удалось загрузить CSS темы для предпросмотра.",
+                                )
+                                .to_owned()
+                            }));
                         }
                     }
                 }
@@ -418,7 +429,7 @@ impl Root {
             let Some(bytes) = decode_b64_field(body) else {
                 let msg = body["error"]
                     .as_str()
-                    .unwrap_or("Failed to download theme file.");
+                    .unwrap_or_else(|| tr("Failed to download theme file.", "Не удалось скачать файл темы."));
                 self.put_app_toast(msg.to_owned(), false, cx);
                 cx.notify();
                 return true;
@@ -428,16 +439,36 @@ impl Root {
                     Ok(filename) => {
                         let meta = dc_themes::parse_meta(css, slug);
                         self.show_success_toast(
-                            format!("Installed & enabled {} ({filename})", meta.name),
+                            if is_ru() {
+                                format!("Установлена и включена {} ({filename})", meta.name)
+                            } else {
+                                format!("Installed & enabled {} ({filename})", meta.name)
+                            },
                             cx,
                         );
                     }
                     Err(err) => {
-                        self.put_app_toast(format!("Install failed: {err}"), false, cx);
+                        self.put_app_toast(
+                            if is_ru() {
+                                format!("Ошибка установки: {err}")
+                            } else {
+                                format!("Install failed: {err}")
+                            },
+                            false,
+                            cx,
+                        );
                     }
                 },
                 Err(_) => {
-                    self.put_app_toast("Downloaded theme is not valid UTF-8 CSS.".to_owned(), false, cx);
+                    self.put_app_toast(
+                        tr(
+                            "Downloaded theme is not valid UTF-8 CSS.",
+                            "Скачанная тема не является корректным UTF-8 CSS.",
+                        )
+                        .to_owned(),
+                        false,
+                        cx,
+                    );
                 }
             }
             cx.notify();
@@ -502,11 +533,15 @@ impl Root {
                             .line_height(px(20.))
                             .font_weight(FontWeight(500.))
                             .text_color(color("--text-strong"))
-                            .child("Enable Custom Themes & QuickCSS"),
+                            .child(tr(
+                                "Enable Custom Themes & QuickCSS",
+                                "Включить пользовательские темы и QuickCSS",
+                            )),
                     )
-                    .child(subtle(
+                    .child(subtle(tr(
                         "Load BetterDiscord & Vencord .theme.css files, Online Theme Links, Google Fonts, wallpapers, and live QuickCSS natively in GPUI.",
-                    )),
+                        "Нативная загрузка тем BetterDiscord и Vencord (.theme.css), онлайн-ссылок, шрифтов Google Fonts, обоев и живого QuickCSS в GPUI.",
+                    ))),
             )
             .child(master);
 
@@ -551,7 +586,7 @@ impl Root {
             .map(|p| self.themes_preview_window(&p, &cfg, base_theme, cx));
 
         let mut out = vec![
-            heading("Themes"),
+            heading(tr("Themes", "Темы")),
             master_row.into_any_element(),
             backdrop_card,
             tab_bar.into_any_element(),
@@ -596,32 +631,60 @@ impl Root {
             .items_center()
             .gap(px(8.))
             .child(
-                small_btn("themes-open-folder", "Open Themes Folder", ButtonKind::Primary)
+                small_btn(
+                    "themes-open-folder",
+                    tr("Open Themes Folder", "Открыть папку тем"),
+                    ButtonKind::Primary,
+                )
                     .on_click(cx.listener(|_, _, _, _| {
                         open_themes_folder();
                     })),
             )
             .child(
-                small_btn("themes-reload-local", "Reload Themes", ButtonKind::Secondary)
+                small_btn(
+                    "themes-reload-local",
+                    tr("Reload Themes", "Перезагрузить темы"),
+                    ButtonKind::Secondary,
+                )
                     .on_click(cx.listener(|this, _, _, cx| {
                         themes::check_hot_reload();
-                        this.show_success_toast("Reloaded local themes".to_owned(), cx);
+                        this.show_success_toast(
+                            tr("Reloaded local themes", "Локальные темы перезагружены").to_owned(),
+                            cx,
+                        );
                         cx.notify();
                     })),
             )
             .child(
-                small_btn("themes-refresh-cache", "Refresh Imports", ButtonKind::Secondary)
+                small_btn(
+                    "themes-refresh-cache",
+                    tr("Refresh Imports", "Обновить импорты"),
+                    ButtonKind::Secondary,
+                )
                     .on_click(cx.listener(|this, _, _, cx| {
                         themes::refresh_remote_cache();
-                        this.show_success_toast("Refreshing remote @import cache...".to_owned(), cx);
+                        this.show_success_toast(
+                            tr(
+                                "Refreshing remote @import cache...",
+                                "Обновление кэша удалённых @import...",
+                            )
+                            .to_owned(),
+                            cx,
+                        );
                         cx.notify();
                     })),
             );
 
         let mut out = vec![
-            subtle(format!(
-                "Drop BetterDiscord or Vencord .theme.css files into {dir_label}. Edits hot-reload automatically."
-            ))
+            subtle(if is_ru() {
+                format!(
+                    "Поместите файлы .theme.css (BetterDiscord или Vencord) в {dir_label}. Изменения применяются автоматически."
+                )
+            } else {
+                format!(
+                    "Drop BetterDiscord or Vencord .theme.css files into {dir_label}. Edits hot-reload automatically."
+                )
+            })
             .into_any_element(),
             actions.into_any_element(),
         ];
@@ -642,14 +705,22 @@ impl Root {
                             .text_size(px(15.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("No local themes installed yet"),
+                            .child(tr(
+                                "No local themes installed yet",
+                                "Локальные темы ещё не установлены",
+                            )),
                     )
-                    .child(subtle(
+                    .child(subtle(tr(
                         "Drop a .theme.css file into the themes folder, or open the Theme Store tab to install popular themes in one click.",
-                    ))
+                        "Поместите файл .theme.css в папку тем или откройте вкладку «Магазин тем», чтобы установить популярные темы в один клик.",
+                    )))
                     .child(
                         div().pt(px(4.)).child(
-                            small_btn("themes-go-store", "Browse Theme Store", ButtonKind::Primary)
+                            small_btn(
+                                "themes-go-store",
+                                tr("Browse Theme Store", "Открыть магазин тем"),
+                                ButtonKind::Primary,
+                            )
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     UI_STATE.with(|s| s.borrow_mut().tab = ThemesTab::Store);
                                     this.ensure_store_loaded();
@@ -680,7 +751,11 @@ impl Root {
             .into_any_element();
             let mut subtitle_parts = Vec::new();
             if !item.meta.author.is_empty() {
-                subtitle_parts.push(format!("by {}", item.meta.author));
+                subtitle_parts.push(if is_ru() {
+                    format!("от {}", item.meta.author)
+                } else {
+                    format!("by {}", item.meta.author)
+                });
             }
             if !item.meta.version.is_empty() {
                 subtitle_parts.push(format!("v{}", item.meta.version));
@@ -734,7 +809,7 @@ impl Root {
                         .child(
                             small_btn(
                                 SharedString::from(format!("theme-preview-{}", item.filename)),
-                                "Preview",
+                                tr("Preview", "Предпросмотр"),
                                 ButtonKind::Secondary,
                             )
                             .on_click(cx.listener(move |_, _, _, cx| {
@@ -759,19 +834,31 @@ impl Root {
                         .child(
                             small_btn(
                                 SharedString::from(format!("theme-del-{}", item.filename)),
-                                "Delete",
+                                tr("Delete", "Удалить"),
                                 ButtonKind::Secondary,
                             )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 match themes::delete_local_theme(&fname_del) {
                                     Ok(()) => {
                                         this.show_success_toast(
-                                            format!("Deleted {fname_del}"),
+                                            if is_ru() {
+                                                format!("Удалена тема {fname_del}")
+                                            } else {
+                                                format!("Deleted {fname_del}")
+                                            },
                                             cx,
                                         );
                                     }
                                     Err(err) => {
-                                        this.put_app_toast(format!("Delete failed: {err}"), false, cx);
+                                        this.put_app_toast(
+                                            if is_ru() {
+                                                format!("Ошибка удаления: {err}")
+                                            } else {
+                                                format!("Delete failed: {err}")
+                                            },
+                                            false,
+                                            cx,
+                                        );
                                     }
                                 }
                                 cx.notify();
@@ -814,7 +901,7 @@ impl Root {
         let darken_pct = cfg.backdrop_darken_percent;
         let darken_label = match darken_pct {
             Some(p) => format!("{p}%"),
-            None => "Auto".to_owned(),
+            None => tr("Auto", "Авто").to_owned(),
         };
         let slider_ratio = f32::from(darken_pct.unwrap_or(55)) / 95.0;
         let track = UI_STATE.with(|s| s.borrow().darken_track.clone());
@@ -982,10 +1069,10 @@ impl Root {
                         .flex_wrap()
                         .items_center()
                         .gap(px(6.))
-                        .child(subtle("Fit:"))
-                        .child(fit_btn("themes-fit-cover", "Cover", themes::BackdropFit::Cover))
-                        .child(fit_btn("themes-fit-stretch", "Stretch", themes::BackdropFit::Stretch))
-                        .child(fit_btn("themes-fit-contain", "Contain", themes::BackdropFit::Contain)),
+                        .child(subtle(tr("Fit:", "Масштаб:")))
+                        .child(fit_btn("themes-fit-cover", tr("Cover", "Заполнить"), themes::BackdropFit::Cover))
+                        .child(fit_btn("themes-fit-stretch", tr("Stretch", "Растянуть"), themes::BackdropFit::Stretch))
+                        .child(fit_btn("themes-fit-contain", tr("Contain", "Вместить"), themes::BackdropFit::Contain)),
                 )
                 .child(
                     div()
@@ -993,7 +1080,11 @@ impl Root {
                         .flex_wrap()
                         .items_center()
                         .gap(px(6.))
-                        .child(subtle(format!("Rotate ({}°):", tf.rotation_deg)))
+                        .child(subtle(if is_ru() {
+                            format!("Поворот ({}°):", tf.rotation_deg)
+                        } else {
+                            format!("Rotate ({}°):", tf.rotation_deg)
+                        }))
                         .child(
                             small_btn("themes-bg-rot-l", "-90°", ButtonKind::Secondary).on_click(
                                 cx.listener(move |_, _, _, cx| {
@@ -1021,7 +1112,11 @@ impl Root {
                         .flex_wrap()
                         .items_center()
                         .gap(px(6.))
-                        .child(subtle(format!("Zoom ({}%):", tf.zoom_percent)))
+                        .child(subtle(if is_ru() {
+                            format!("Зум ({}%):", tf.zoom_percent)
+                        } else {
+                            format!("Zoom ({}%):", tf.zoom_percent)
+                        }))
                         .child(
                             small_btn("themes-bg-zoom-out", "-10%", ButtonKind::Secondary).on_click(
                                 cx.listener(move |_, _, _, cx| {
@@ -1049,7 +1144,11 @@ impl Root {
                         .flex_wrap()
                         .items_center()
                         .gap(px(6.))
-                        .child(subtle(format!("Move ({}, {}):", tf.offset_x, tf.offset_y)))
+                        .child(subtle(if is_ru() {
+                            format!("Сдвиг ({}, {}):", tf.offset_x, tf.offset_y)
+                        } else {
+                            format!("Move ({}, {}):", tf.offset_x, tf.offset_y)
+                        }))
                         .child(
                             small_btn("themes-bg-left", "←", ButtonKind::Secondary).on_click(
                                 cx.listener(move |_, _, _, cx| {
@@ -1091,7 +1190,7 @@ impl Root {
                             ),
                         )
                         .child(
-                            small_btn("themes-bg-reset", "Reset", ButtonKind::Secondary).on_click(
+                            small_btn("themes-bg-reset", tr("Reset", "Сбросить"), ButtonKind::Secondary).on_click(
                                 cx.listener(|_, _, _, cx| {
                                     themes::reset_backdrop_transform();
                                     cx.notify();
@@ -1138,15 +1237,24 @@ impl Root {
                                     .text_size(px(14.))
                                     .font_weight(FontWeight(600.))
                                     .text_color(color("--text-strong"))
-                                    .child("Custom Wallpaper"),
+                                    .child(tr("Custom Wallpaper", "Свои обои")),
                             )
                             .child(subtle(
                                 custom_photo_name
                                     .as_ref()
-                                    .map(|n| format!("Active photo: {n}"))
+                                    .map(|n| {
+                                        if is_ru() {
+                                            format!("Выбрано фото: {n}")
+                                        } else {
+                                            format!("Active photo: {n}")
+                                        }
+                                    })
                                     .unwrap_or_else(|| {
-                                        "Override any theme backdrop with your own local image."
-                                            .to_owned()
+                                        tr(
+                                            "Override any theme backdrop with your own local image.",
+                                            "Заменить фон любой темы своим локальным изображением.",
+                                        )
+                                        .to_owned()
                                     }),
                             )),
                     )
@@ -1158,7 +1266,7 @@ impl Root {
                             .child(
                                 small_btn(
                                     "themes-choose-photo",
-                                    "Choose Photo...",
+                                    tr("Choose Photo...", "Выбрать фото..."),
                                     ButtonKind::Secondary,
                                 )
                                 .on_click(cx.listener(|_, _, _, cx| {
@@ -1180,11 +1288,19 @@ impl Root {
                                             let _ = this.update(cx, |this, cx| {
                                                 match res {
                                                     Ok(name) => this.show_success_toast(
-                                                        format!("Wallpaper set: {name}"),
+                                                        if is_ru() {
+                                                            format!("Обои установлены: {name}")
+                                                        } else {
+                                                            format!("Wallpaper set: {name}")
+                                                        },
                                                         cx,
                                                     ),
                                                     Err(err) => this.put_app_toast(
-                                                        format!("Wallpaper failed: {err}"),
+                                                        if is_ru() {
+                                                            format!("Ошибка обоев: {err}")
+                                                        } else {
+                                                            format!("Wallpaper failed: {err}")
+                                                        },
                                                         false,
                                                         cx,
                                                     ),
@@ -1198,7 +1314,7 @@ impl Root {
                             )
                             .when(custom_photo_name.is_some(), |d| {
                                 d.child(
-                                    small_btn("themes-clear-photo", "Clear", ButtonKind::Secondary)
+                                    small_btn("themes-clear-photo", tr("Clear", "Очистить"), ButtonKind::Secondary)
                                         .on_click(cx.listener(|_, _, _, cx| {
                                             themes::clear_custom_backdrop();
                                             cx.notify();
@@ -1218,7 +1334,11 @@ impl Root {
                             .text_size(px(14.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child(format!("Backdrop Darkening: {darken_label}")),
+                            .child(if is_ru() {
+                                format!("Затемнение фона: {darken_label}")
+                            } else {
+                                format!("Backdrop Darkening: {darken_label}")
+                            }),
                     )
                     .child(slider_el)
                     .child(
@@ -1240,7 +1360,7 @@ impl Root {
                         ),
                     )
                     .child(
-                        small_btn("themes-darken-auto", "Auto", ButtonKind::Secondary).on_click(
+                        small_btn("themes-darken-auto", tr("Auto", "Авто"), ButtonKind::Secondary).on_click(
                             cx.listener(|_, _, _, cx| {
                                 themes::set_backdrop_darken_percent(None);
                                 cx.notify();
@@ -1373,7 +1493,7 @@ impl Root {
                                     .bg(bg_low)
                                     .text_size(px(10.))
                                     .text_color(text_strong)
-                                    .child("# general"),
+                                    .child(tr("# general", "# общий")),
                             )
                             .child(
                                 div()
@@ -1381,7 +1501,7 @@ impl Root {
                                     .py(px(2.))
                                     .text_size(px(10.))
                                     .text_color(text_muted)
-                                    .child("# themes"),
+                                    .child(tr("# themes", "# темы")),
                             )
                             .child(
                                 div()
@@ -1389,7 +1509,7 @@ impl Root {
                                     .py(px(2.))
                                     .text_size(px(10.))
                                     .text_color(text_muted)
-                                    .child("Voice Lounge"),
+                                    .child(tr("Voice Lounge", "Голосовой")),
                             ),
                     )
                     // Chat pane
@@ -1418,20 +1538,23 @@ impl Root {
                                                     .text_size(px(10.))
                                                     .font_weight(FontWeight(600.))
                                                     .text_color(text_strong)
-                                                    .child("User"),
+                                                    .child(tr("User", "Пользователь")),
                                             )
                                             .child(
                                                 div()
                                                     .text_size(px(9.))
                                                     .text_color(text_muted)
-                                                    .child("Today at 23:30"),
+                                                    .child(tr("Today at 23:30", "Сегодня, 23:30")),
                                             ),
                                     )
                                     .child(
                                         div()
                                             .text_size(px(10.))
                                             .text_color(text_default)
-                                            .child("Live preview of colors, contrast and backdrop."),
+                                            .child(tr(
+                                                "Live preview of colors, contrast and backdrop.",
+                                                "Живой предпросмотр цветов, контраста и фона.",
+                                            )),
                                     )
                                     .child(
                                         div()
@@ -1443,7 +1566,7 @@ impl Root {
                                             .text_size(px(9.))
                                             .font_weight(FontWeight(600.))
                                             .text_color(rgba(0xffff_ffff))
-                                            .child("Accent Button"),
+                                            .child(tr("Accent Button", "Кнопка")),
                                     ),
                             )
                             .child(
@@ -1456,7 +1579,7 @@ impl Root {
                                     .items_center()
                                     .text_size(px(9.))
                                     .text_color(text_muted)
-                                    .child("Message #general"),
+                                    .child(tr("Message #general", "Написать в #общий")),
                             ),
                     ),
             );
@@ -1467,12 +1590,12 @@ impl Root {
             .gap(px(6.))
             .children(
                 [
-                    ("Base", bg_low),
-                    ("Sidebar", bg_lower),
-                    ("Frame", bg_lowest),
-                    ("Accent", bg_brand),
-                    ("Text", text_default),
-                    ("Input", input_bg),
+                    (tr("Base", "Основа"), bg_low),
+                    (tr("Sidebar", "Боковая"), bg_lower),
+                    (tr("Frame", "Рамка"), bg_lowest),
+                    (tr("Accent", "Акцент"), bg_brand),
+                    (tr("Text", "Текст"), text_default),
+                    (tr("Input", "Поле"), input_bg),
                 ]
                 .into_iter()
                 .map(|(label, c)| {
@@ -1513,10 +1636,18 @@ impl Root {
                             .text_size(px(15.))
                             .font_weight(FontWeight(700.))
                             .text_color(color("--text-strong"))
-                            .child(format!("Preview: {}", preview.name)),
+                            .child(if is_ru() {
+                                format!("Предпросмотр: {}", preview.name)
+                            } else {
+                                format!("Preview: {}", preview.name)
+                            }),
                     )
                     .when(!preview.author.is_empty(), |d| {
-                        d.child(subtle(format!("by {}", preview.author)))
+                        d.child(subtle(if is_ru() {
+                            format!("от {}", preview.author)
+                        } else {
+                            format!("by {}", preview.author)
+                        }))
                     }),
             )
             .child(
@@ -1528,7 +1659,11 @@ impl Root {
                         d.child(
                             small_btn(
                                 "themes-preview-try-live",
-                                if live_active { "Stop Live" } else { "Try Live" },
+                                if live_active {
+                                    tr("Stop Live", "Остановить тест")
+                                } else {
+                                    tr("Try Live", "Примерить")
+                                },
                                 if live_active {
                                     ButtonKind::Primary
                                 } else {
@@ -1549,7 +1684,7 @@ impl Root {
                         d.child(
                             small_btn(
                                 "themes-preview-install",
-                                "Install & Enable",
+                                tr("Install & Enable", "Установить и включить"),
                                 ButtonKind::Primary,
                             )
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -1588,7 +1723,7 @@ impl Root {
                         )
                     })
                     .child(
-                        small_btn("themes-preview-close", "Close", ButtonKind::Secondary)
+                        small_btn("themes-preview-close", tr("Close", "Закрыть"), ButtonKind::Secondary)
                             .on_click(cx.listener(|_, _, _, cx| {
                                 themes::set_live_preview_css(None);
                                 UI_STATE.with(|s| s.borrow_mut().preview = None);
@@ -1598,9 +1733,18 @@ impl Root {
             );
 
         let body = if preview.loading {
-            subtle("Loading theme CSS for live preview...").into_any_element()
+            subtle(tr(
+                "Loading theme CSS for live preview...",
+                "Загрузка CSS темы для предпросмотра...",
+            ))
+            .into_any_element()
         } else if let Some(err) = &preview.error {
-            subtle(format!("Preview unavailable: {err}")).into_any_element()
+            subtle(if is_ru() {
+                format!("Предпросмотр недоступен: {err}")
+            } else {
+                format!("Preview unavailable: {err}")
+            })
+            .into_any_element()
         } else {
             div()
                 .flex()
@@ -1649,7 +1793,11 @@ impl Root {
                 e.set_keeps_text(true);
                 e.set_spellcheck(false);
                 e.set_placeholder(
-                    "Search themes or paste https://github.com/owner/repo".to_owned(),
+                    tr(
+                        "Search themes or paste https://github.com/owner/repo",
+                        "Поиск тем или вставьте https://github.com/owner/repo",
+                    )
+                    .to_owned(),
                 );
                 e
             });
@@ -1715,7 +1863,12 @@ impl Root {
                     .child(search_ed),
             )
             .child(
-                small_btn("themes-gh-search", "Search GitHub", ButtonKind::Primary).on_click(
+                small_btn(
+                    "themes-gh-search",
+                    tr("Search GitHub", "Найти на GitHub"),
+                    ButtonKind::Primary,
+                )
+                .on_click(
                     cx.listener(move |this, _, _, cx| {
                         UI_STATE.with(|s| {
                             let mut st = s.borrow_mut();
@@ -1735,7 +1888,11 @@ impl Root {
             .child(
                 small_btn(
                     "themes-store-refresh",
-                    if loading { "Loading..." } else { "Reload Store" },
+                    if loading {
+                        tr("Loading...", "Загрузка...")
+                    } else {
+                        tr("Reload Store", "Обновить каталог")
+                    },
                     ButtonKind::Secondary,
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -1791,9 +1948,10 @@ impl Root {
             }));
 
         let mut out = vec![
-            subtle(
+            subtle(tr(
                 "One-click install from BetterDiscord v3 (110+ themes) & GitHub (topic:betterdiscord-theme), with thumbnails & live preview.",
-            )
+                "Установка тем из BetterDiscord v3 (110+ тем) и GitHub (topic:betterdiscord-theme) в один клик, с превью и живым предпросмотром.",
+            ))
             .into_any_element(),
             search_row.into_any_element(),
             filter_row.into_any_element(),
@@ -1824,12 +1982,22 @@ impl Root {
                                     .text_size(px(14.))
                                     .font_weight(FontWeight(600.))
                                     .text_color(color("--text-strong"))
-                                    .child(format!("GitHub Repo: {full}")),
+                                    .child(format!(
+                                        "{}: {full}",
+                                        tr("GitHub Repo", "Репозиторий GitHub")
+                                    )),
                             )
-                            .child(subtle("Automatically find and install .theme.css from this repository")),
+                            .child(subtle(tr(
+                                "Automatically find and install .theme.css from this repository",
+                                "Автоматически найти и установить .theme.css из этого репозитория",
+                            ))),
                     )
                     .child(
-                        small_btn("themes-install-direct-gh", "Install Repo Theme", ButtonKind::Primary)
+                        small_btn(
+                            "themes-install-direct-gh",
+                            tr("Install Repo Theme", "Установить из репо"),
+                            ButtonKind::Primary,
+                        )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let tree_id = format!("direct:{slug}");
                                 UI_STATE.with(|s| {
@@ -1867,7 +2035,11 @@ impl Root {
                     .bg(color("--background-feedback-mod-warning"))
                     .text_size(px(13.))
                     .text_color(color("--text-default"))
-                    .child(format!("Store notice: {err} (Curated catalog is still ready below.)"))
+                    .child(if is_ru() {
+                        format!("Магазин: {err} (Встроенная коллекция ниже доступна.)")
+                    } else {
+                        format!("Store notice: {err} (Curated catalog is still ready below.)")
+                    })
                     .into_any_element(),
             );
         }
@@ -1899,11 +2071,11 @@ impl Root {
             }
 
             let btn_label = if is_installing {
-                "Installing..."
+                tr("Installing...", "Установка...")
             } else if is_installed {
-                "Reinstall"
+                tr("Reinstall", "Переустановить")
             } else {
-                "Install & Enable"
+                tr("Install & Enable", "Установить и включить")
             };
             let btn_kind = if is_installed {
                 ButtonKind::Secondary
@@ -1911,20 +2083,32 @@ impl Root {
                 ButtonKind::Primary
             };
 
-            let mut meta_line = format!("by {}", entry.author);
+            let mut meta_line = if is_ru() {
+                format!("от {}", entry.author)
+            } else {
+                format!("by {}", entry.author)
+            };
             if !entry.version.is_empty() {
                 meta_line.push_str(&format!(" · v{}", entry.version));
             }
             if entry.downloads > 0 {
-                meta_line.push_str(&format!(" · {} downloads", entry.downloads));
+                meta_line.push_str(&if is_ru() {
+                    format!(" · {} скач.", entry.downloads)
+                } else {
+                    format!(" · {} downloads", entry.downloads)
+                });
             }
             if entry.stars > 0 {
-                meta_line.push_str(&format!(" · {} stars", entry.stars));
+                meta_line.push_str(&if is_ru() {
+                    format!(" · {} звёзд", entry.stars)
+                } else {
+                    format!(" · {} stars", entry.stars)
+                });
             }
 
             let mut tags_row = div().flex().flex_wrap().gap(px(4.));
             let badge = match entry.source {
-                StoreSource::Curated => Some(("Verified", true)),
+                StoreSource::Curated => Some((tr("Verified", "Проверено"), true)),
                 StoreSource::BetterDiscord => Some(("BD v3", false)),
                 StoreSource::GitHub => Some(("GitHub", false)),
             };
@@ -1964,7 +2148,7 @@ impl Root {
                         div()
                             .text_size(px(11.))
                             .text_color(color("--text-muted"))
-                            .child("Preview"),
+                            .child(tr("Preview", "Превью")),
                     ),
                 });
 
@@ -2020,7 +2204,7 @@ impl Root {
                         .child(
                             small_btn(
                                 SharedString::from(format!("theme-store-preview-{}", entry.id)),
-                                "Preview",
+                                tr("Preview", "Предпросмотр"),
                                 ButtonKind::Secondary,
                             )
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -2118,9 +2302,15 @@ impl Root {
         let can_fetch_gh_more = active_filter == StoreFilter::GitHub && gh_has_more;
         if total_filtered > shown_count || can_fetch_gh_more {
             let label = if gh_loading && total_filtered <= shown_count {
-                "Loading more...".to_owned()
+                tr("Loading more...", "Загрузка...").to_owned()
             } else if total_filtered > shown_count {
-                format!("Load more (showing {shown_count} of {total_filtered})")
+                if is_ru() {
+                    format!("Загрузить ещё (показано {shown_count} из {total_filtered})")
+                } else {
+                    format!("Load more (showing {shown_count} of {total_filtered})")
+                }
+            } else if is_ru() {
+                format!("Загрузить ещё с GitHub (показано {shown_count})")
             } else {
                 format!("Load more from GitHub (showing {shown_count})")
             };
@@ -2177,7 +2367,11 @@ impl Root {
                 e.set_enter_inserts_newline(true);
                 e.set_spellcheck(false);
                 e.set_placeholder(
-                    "Paste HTTPS theme URLs (one per line), e.g.\nhttps://catppuccin.github.io/discord/dist/catppuccin-mocha.theme.css".to_owned(),
+                    tr(
+                        "Paste HTTPS theme URLs (one per line), e.g.\nhttps://catppuccin.github.io/discord/dist/catppuccin-mocha.theme.css",
+                        "Вставьте HTTPS-ссылки на темы (по одной на строку), например:\nhttps://catppuccin.github.io/discord/dist/catppuccin-mocha.theme.css",
+                    )
+                    .to_owned(),
                 );
                 e.set_text(&initial);
                 e
@@ -2192,24 +2386,43 @@ impl Root {
             .flex()
             .gap(px(8.))
             .child(
-                small_btn("themes-online-apply", "Apply Online Themes", ButtonKind::Primary)
+                small_btn(
+                    "themes-online-apply",
+                    tr("Apply Online Themes", "Применить онлайн-темы"),
+                    ButtonKind::Primary,
+                )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let text = ed_apply.read(cx).text().to_owned();
                         themes::set_online_urls_text(&text);
-                        this.show_success_toast("Saved online theme links".to_owned(), cx);
+                        this.show_success_toast(
+                            tr("Saved online theme links", "Ссылки на онлайн-темы сохранены").to_owned(),
+                            cx,
+                        );
                         cx.notify();
                     })),
             )
             .child(
-                small_btn("themes-online-refresh", "Refresh Cache", ButtonKind::Secondary)
+                small_btn(
+                    "themes-online-refresh",
+                    tr("Refresh Cache", "Обновить кэш"),
+                    ButtonKind::Secondary,
+                )
                     .on_click(cx.listener(|this, _, _, cx| {
                         themes::refresh_remote_cache();
-                        this.show_success_toast("Re-downloading online themes...".to_owned(), cx);
+                        this.show_success_toast(
+                            tr("Re-downloading online themes...", "Повторная загрузка онлайн-тем...")
+                                .to_owned(),
+                            cx,
+                        );
                         cx.notify();
                     })),
             )
             .child(
-                small_btn("themes-online-clear", "Clear All", ButtonKind::Secondary).on_click(
+                small_btn(
+                    "themes-online-clear",
+                    tr("Clear All", "Очистить всё"),
+                    ButtonKind::Secondary,
+                ).on_click(
                     cx.listener(move |_, _, _, cx| {
                         ed_clear.update(cx, |e, _| e.set_text(""));
                         themes::set_online_urls_text("");
@@ -2219,9 +2432,10 @@ impl Root {
             );
 
         vec![
-            subtle(
+            subtle(tr(
                 "Paste raw HTTPS links to Vencord or BetterDiscord .theme.css files (one per line). Links are fetched without Discord headers/cookies and cached locally.",
-            )
+                "Вставьте прямые HTTPS-ссылки на файлы .theme.css (Vencord или BetterDiscord), по одной на строку. Ссылки загружаются без заголовков/cookie Discord и кэшируются локально.",
+            ))
             .into_any_element(),
             div()
                 .p(px(10.))
@@ -2293,7 +2507,10 @@ impl Root {
                     .text_size(px(15.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("Enable QuickCSS (live apply as you type)"),
+                    .child(tr(
+                        "Enable QuickCSS (live apply as you type)",
+                        "Включить QuickCSS (применение на лету)",
+                    )),
             )
             .child(toggle);
 
@@ -2301,7 +2518,11 @@ impl Root {
             .flex()
             .gap(px(8.))
             .child(
-                small_btn("themes-quickcss-clear", "Clear QuickCSS", ButtonKind::Secondary)
+                small_btn(
+                    "themes-quickcss-clear",
+                    tr("Clear QuickCSS", "Очистить QuickCSS"),
+                    ButtonKind::Secondary,
+                )
                     .on_click(cx.listener(move |_, _, _, cx| {
                         ed_clear.update(cx, |e, _| e.set_text(""));
                         themes::set_quick_css(String::new());
@@ -2330,27 +2551,44 @@ impl Root {
         base_theme: dc_tokens::Theme,
         diag: &dc_themes::ThemeDiagnostics,
     ) -> AnyElement {
-        let ui_font = themes::active_ui_font(base_theme).unwrap_or_else(|| "Default (gg sans)".to_owned());
-        let code_font = themes::active_code_font(base_theme).unwrap_or_else(|| "Default (gg mono)".to_owned());
+        let ru = is_ru();
+        let ui_font = themes::active_ui_font(base_theme)
+            .unwrap_or_else(|| tr("Default (gg sans)", "По умолчанию (gg sans)").to_owned());
+        let code_font = themes::active_code_font(base_theme)
+            .unwrap_or_else(|| tr("Default (gg mono)", "По умолчанию (gg mono)").to_owned());
         let bg_label = match themes::active_background(base_theme) {
             Some(bg) if bg.image_url.is_some() => {
                 if bg.blur_px > 0.5 {
-                    format!("Wallpaper image (blur {:.0}px)", bg.blur_px)
+                    if ru {
+                        format!("Обои (размытие {:.0}px)", bg.blur_px)
+                    } else {
+                        format!("Wallpaper image (blur {:.0}px)", bg.blur_px)
+                    }
                 } else {
-                    "Wallpaper image".to_owned()
+                    tr("Wallpaper image", "Обои").to_owned()
                 }
             }
-            Some(bg) if bg.gradient.is_some() => "CSS linear-gradient".to_owned(),
-            _ => "None".to_owned(),
+            Some(bg) if bg.gradient.is_some() => tr("CSS linear-gradient", "CSS-градиент").to_owned(),
+            _ => tr("None", "Нет").to_owned(),
         };
 
-        let summary = format!(
-            "{} color tokens applied · {} custom vars · {} @import(s) · {} @font-face(s)",
-            diag.resolved_tokens,
-            diag.custom_vars_count,
-            diag.import_urls.len(),
-            diag.font_faces_count,
-        );
+        let summary = if ru {
+            format!(
+                "{} цветовых токенов · {} перем. · {} @import · {} @font-face",
+                diag.resolved_tokens,
+                diag.custom_vars_count,
+                diag.import_urls.len(),
+                diag.font_faces_count,
+            )
+        } else {
+            format!(
+                "{} color tokens applied · {} custom vars · {} @import(s) · {} @font-face(s)",
+                diag.resolved_tokens,
+                diag.custom_vars_count,
+                diag.import_urls.len(),
+                diag.font_faces_count,
+            )
+        };
 
         let mut card = div()
             .p(px(14.))
@@ -2366,19 +2604,25 @@ impl Root {
                     .text_size(px(14.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("Active Theme Engine Status"),
+                    .child(tr(
+                        "Active Theme Engine Status",
+                        "Состояние движка тем",
+                    )),
             )
             .child(subtle(summary))
-            .child(subtle(format!(
-                "UI font: {ui_font} · Code font: {code_font} · Backdrop: {bg_label}"
-            )));
+            .child(subtle(if ru {
+                format!("Шрифт UI: {ui_font} · Код: {code_font} · Фон: {bg_label}")
+            } else {
+                format!("UI font: {ui_font} · Code font: {code_font} · Backdrop: {bg_label}")
+            }));
 
         if diag.unsupported_rules > 0 {
             let sample_preview = if diag.unsupported_samples.is_empty() {
                 String::new()
             } else {
+                let prefix = tr("e.g.", "напр.");
                 format!(
-                    " (e.g. {})",
+                    " ({prefix} {})",
                     diag.unsupported_samples
                         .iter()
                         .take(3)
@@ -2387,10 +2631,17 @@ impl Root {
                         .join(", ")
                 )
             };
-            card = card.child(subtle(format!(
-                "{} Chromium-DOM structural CSS rules skipped (not applicable to native GPUI){sample_preview}",
-                diag.unsupported_rules
-            )));
+            card = card.child(subtle(if ru {
+                format!(
+                    "{} структурных CSS-правил Chromium DOM пропущено (не применимы в нативном GPUI){sample_preview}",
+                    diag.unsupported_rules
+                )
+            } else {
+                format!(
+                    "{} Chromium-DOM structural CSS rules skipped (not applicable to native GPUI){sample_preview}",
+                    diag.unsupported_rules
+                )
+            }));
         }
 
         card.into_any_element()

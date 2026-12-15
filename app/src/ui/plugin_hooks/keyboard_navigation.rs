@@ -673,9 +673,15 @@ impl Root {
         let fallback = hotkey_label(&current);
         let display = if label.is_empty() { fallback } else { label };
         let mouse_hint = if allow_mouse_control() {
-            "Mouse click & wheel enabled"
+            crate::ui::settings::i18n::tr(
+                "Mouse click & wheel enabled",
+                "Клики мышью и прокрутка включены",
+            )
         } else {
-            "Keyboard-only navigation enabled"
+            crate::ui::settings::i18n::tr(
+                "Keyboard-only navigation enabled",
+                "Навигация только с клавиатуры",
+            )
         };
 
         div()
@@ -702,7 +708,10 @@ impl Root {
                                     .text_size(px(13.))
                                     .font_weight(FontWeight(600.))
                                     .text_color(color("--text-strong"))
-                                    .child(format!("Hotkey: {display}")),
+                                    .child(format!(
+                                        "{}: {display}",
+                                        crate::ui::settings::i18n::tr("Hotkey", "Клавиша")
+                                    )),
                             )
                             .child(
                                 div()
@@ -719,9 +728,15 @@ impl Root {
                                 action_chip(
                                     "kn-record-key",
                                     if recording {
-                                        "Press Shortcut..."
+                                        crate::ui::settings::i18n::tr(
+                                            "Press Shortcut...",
+                                            "Нажмите сочетание...",
+                                        )
                                     } else {
-                                        "Record Hotkey"
+                                        crate::ui::settings::i18n::tr(
+                                            "Record Hotkey",
+                                            "Записать клавишу",
+                                        )
                                     },
                                     recording,
                                     false,
@@ -737,7 +752,15 @@ impl Root {
                                 )),
                             )
                             .child(
-                                action_chip("kn-reset-key", "Reset Default", false, false)
+                                action_chip(
+                                    "kn-reset-key",
+                                    crate::ui::settings::i18n::tr(
+                                        "Reset Default",
+                                        "Сбросить по умолчанию",
+                                    ),
+                                    false,
+                                    false,
+                                )
                                     .on_click(cx.listener(|_, _, _, cx| {
                                         reset_hotkey();
                                         HOLDER.with(|h| h.borrow_mut().recording = false);
@@ -745,7 +768,12 @@ impl Root {
                                     })),
                             )
                             .child(
-                                action_chip("kn-open-now", "Open Now", false, false).on_click(
+                                action_chip(
+                                    "kn-open-now",
+                                    crate::ui::settings::i18n::tr("Open Now", "Открыть сейчас"),
+                                    false,
+                                    false,
+                                ).on_click(
                                     cx.listener(|this, _, window, cx| {
                                         this.keyboard_navigation_open(window, cx);
                                     }),

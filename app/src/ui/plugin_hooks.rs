@@ -1413,7 +1413,7 @@ impl super::Root {
                 gpui::div()
                     .text_size(gpui::px(14.))
                     .text_color(gpui::white())
-                    .child(search_fix::NOTE)
+                    .child(search_fix::note())
                     .into_any_element(),
             ),
             "ClipsEnhancements" => Some(
@@ -1430,7 +1430,10 @@ impl super::Root {
                     .hover(|style| style.bg(super::color("--control-primary-background-hover")))
                     .text_size(gpui::px(14.))
                     .text_color(super::color("--white"))
-                    .child("Change FPS and duration options in Clips settings!")
+                    .child(super::settings::i18n::tr(
+                        "Change FPS and duration options in Clips settings!",
+                        "Настройки FPS и длительности находятся в разделе «Клипы»!",
+                    ))
                     .on_click(cx.listener(|this, _, _, cx| this.open_settings_section("Clips", cx)))
                     .into_any_element(),
             ),

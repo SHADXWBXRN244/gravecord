@@ -204,10 +204,19 @@ impl Root {
                     .w_full()
                     .text_size(px(12.))
                     .text_color(color("--text-muted"))
-                    .child("Quick Oneko Fur Presets:"),
+                    .child(crate::ui::settings::i18n::tr(
+                        "Quick Oneko Fur Presets:",
+                        "Быстрые пресеты окраса Oneko:",
+                    )),
             )
             .child(
-                action_chip("cb-fur-classic", "Classic White", false, false).on_click(cx.listener(
+                action_chip(
+                    "cb-fur-classic",
+                    crate::ui::settings::i18n::tr("Classic White", "Классический белый"),
+                    false,
+                    false,
+                )
+                .on_click(cx.listener(
                     |_, _, _, cx| {
                         plugins::update(|s| {
                             s.set_value(ID, "furColor", &serde_json::json!("#FFFFFF"));
@@ -218,7 +227,13 @@ impl Root {
                 )),
             )
             .child(
-                action_chip("cb-fur-calico", "Calico Orange", false, false).on_click(cx.listener(
+                action_chip(
+                    "cb-fur-calico",
+                    crate::ui::settings::i18n::tr("Calico Orange", "Рыжий калико"),
+                    false,
+                    false,
+                )
+                .on_click(cx.listener(
                     |_, _, _, cx| {
                         plugins::update(|s| {
                             s.set_value(ID, "furColor", &serde_json::json!("#F5A623"));
@@ -229,7 +244,13 @@ impl Root {
                 )),
             )
             .child(
-                action_chip("cb-fur-void", "Void Black", false, false).on_click(cx.listener(
+                action_chip(
+                    "cb-fur-void",
+                    crate::ui::settings::i18n::tr("Void Black", "Угольно-чёрный"),
+                    false,
+                    false,
+                )
+                .on_click(cx.listener(
                     |_, _, _, cx| {
                         plugins::update(|s| {
                             s.set_value(ID, "furColor", &serde_json::json!("#23272A"));

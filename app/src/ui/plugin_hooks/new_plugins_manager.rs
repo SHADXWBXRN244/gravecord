@@ -128,7 +128,13 @@ impl Root {
                     .text_size(px(13.))
                     .text_color(color("--text-muted"))
                     .child(if count == 0 {
-                        "All plugins and settings are marked as seen.".to_owned()
+                        crate::ui::settings::i18n::tr(
+                            "All plugins and settings are marked as seen.",
+                            "Все плагины и настройки отмечены как просмотренные.",
+                        )
+                        .to_owned()
+                    } else if crate::ui::settings::i18n::is_ru() {
+                        format!("Обнаружено новых обновлений плагинов/настроек: {count}.")
                     } else {
                         format!("{count} new plugin/setting update(s) detected.")
                     }),
@@ -140,7 +146,13 @@ impl Root {
                     .gap(px(6.))
                     .when(count > 0, |row| {
                         row.child(
-                            super::action_chip("npm-review", "Review New", true, false).on_click(
+                            super::action_chip(
+                                "npm-review",
+                                crate::ui::settings::i18n::tr("Review New", "Посмотреть новые"),
+                                true,
+                                false,
+                            )
+                            .on_click(
                                 cx.listener(|_, _, _, cx| {
                                     UI.with(|c| c.borrow_mut().modal_open = true);
                                     cx.notify();
@@ -149,7 +161,13 @@ impl Root {
                         )
                     })
                     .child(
-                        super::action_chip("npm-reset", "Mark All Seen", false, false).on_click(
+                        super::action_chip(
+                            "npm-reset",
+                            crate::ui::settings::i18n::tr("Mark All Seen", "Отметить все"),
+                            false,
+                            false,
+                        )
+                        .on_click(
                             cx.listener(|_, _, _, cx| {
                                 acknowledge_all();
                                 cx.notify();

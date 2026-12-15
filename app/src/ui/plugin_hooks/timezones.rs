@@ -494,13 +494,24 @@ impl Root {
             .stores
             .current_user
             .as_ref()
-            .map_or_else(|| "Yourself".to_owned(), |u| u.display_name().to_owned());
+            .map_or_else(
+                || crate::ui::settings::i18n::tr("Yourself", "Вы").to_owned(),
+                |u| u.display_name().to_owned(),
+            );
         div()
             .flex()
             .flex_wrap()
             .gap(px(8.))
             .child(
-                action_chip("tz-set-own", "Set Own Local Timezone", true, me_id == 0).on_click(
+                action_chip(
+                    "tz-set-own",
+                    crate::ui::settings::i18n::tr(
+                        "Set Own Local Timezone",
+                        "Указать свой часовой пояс",
+                    ),
+                    true,
+                    me_id == 0,
+                ).on_click(
                     cx.listener(move |this, _, _, cx| {
                         if me_id != 0 {
                             this.open_timezone_modal(me_id, me_name.clone(), cx);
@@ -509,11 +520,27 @@ impl Root {
                 ),
             )
             .child(
-                action_chip("tz-refresh-db", "Refresh Database Timezones", false, false).on_click(
+                action_chip(
+                    "tz-refresh-db",
+                    crate::ui::settings::i18n::tr(
+                        "Refresh Database Timezones",
+                        "Обновить базу часовых поясов",
+                    ),
+                    false,
+                    false,
+                ).on_click(
                     cx.listener(|this, _, _, cx| {
                         STATE.with(|c| c.borrow_mut().db_requested = false);
                         this.timezones_ensure_db();
-                        this.put_app_toast("Refreshing timezone database...".to_owned(), false, cx);
+                        this.put_app_toast(
+                            crate::ui::settings::i18n::tr(
+                                "Refreshing timezone database...",
+                                "Обновление базы часовых поясов...",
+                            )
+                            .to_owned(),
+                            false,
+                            cx,
+                        );
                         cx.notify();
                     }),
                 ),

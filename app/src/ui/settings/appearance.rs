@@ -231,12 +231,18 @@ impl Root {
         });
         div().id("appearance-icon-set").flex().flex_col().gap(px(8.)).pb(px(24.))
             .text_size(px(16.)).line_height(px(20.)).text_color(color("--text-strong"))
-            .child(div().font_weight(FontWeight(600.)).child("Icon Set"))
+            .child(div().font_weight(FontWeight(600.)).child(super::i18n::tr("Icon Set", "Набор иконок")))
             .child(div().text_size(px(14.)).line_height(px(18.)).text_color(color("--text-subtle"))
                 .child(if cfg!(windows) {
-                    "Choose Shadowcord or original icons. Windows shortcuts keep the Shadowcord icon."
+                    super::i18n::tr(
+                        "Choose Shadowcord or original icons. Windows shortcuts keep the Shadowcord icon.",
+                        "Выберите иконки Shadowcord или оригинальные. Ярлыки Windows сохраняют иконку Shadowcord.",
+                    )
                 } else {
-                    "Choose Shadowcord or original icons. The app menu entry keeps the Shadowcord icon."
+                    super::i18n::tr(
+                        "Choose Shadowcord or original icons. The app menu entry keeps the Shadowcord icon.",
+                        "Выберите иконки Shadowcord или оригинальные. Значок в меню приложений сохраняет иконку Shadowcord.",
+                    )
                 }))
             .child(div().flex().gap(px(12.)).children(options)).into_any_element()
     }

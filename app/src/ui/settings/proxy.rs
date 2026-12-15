@@ -1,5 +1,6 @@
 //! Proxy settings page under Gravecord > Proxy.
 
+use super::i18n::{is_ru, tr};
 use super::render::radio_dot;
 use super::{ButtonKind, button, color, divider, info_notice};
 use crate::editor::Editor;
@@ -74,7 +75,7 @@ fn field_label(text: &'static str) -> AnyElement {
         .text_size(px(12.))
         .font_weight(FontWeight(700.))
         .text_color(color("--text-muted"))
-        .child(text.to_ascii_uppercase())
+        .child(text.to_uppercase())
         .into_any_element()
 }
 
@@ -136,7 +137,7 @@ impl Root {
         let state = self
             .proxy_settings
             .as_ref()
-            .ok_or_else(|| "Proxy settings not initialized".to_owned())?;
+            .ok_or_else(|| tr("Proxy settings not initialized", "Настройки прокси не инициализированы").to_owned())?;
         let host = state.host.read(cx).text().trim().to_owned();
         let port = state
             .port
@@ -146,21 +147,39 @@ impl Root {
             .parse::<u16>()
             .ok()
             .filter(|p| *p > 0)
-            .ok_or_else(|| "Port must be a number between 1 and 65535".to_owned())?;
+            .ok_or_else(|| {
+                tr(
+                    "Port must be a number between 1 and 65535",
+                    "Порт должен быть числом от 1 до 65535",
+                )
+                .to_owned()
+            })?;
         let connect_timeout_ms = state
             .connect_timeout_ms
             .read(cx)
             .text()
             .trim()
             .parse::<u64>()
-            .map_err(|_| "Connect timeout must be a valid number (ms)".to_owned())?;
+            .map_err(|_| {
+                tr(
+                    "Connect timeout must be a valid number (ms)",
+                    "Таймаут подключения должен быть числом (мс)",
+                )
+                .to_owned()
+            })?;
         let reconnect_interval_ms = state
             .reconnect_interval_ms
             .read(cx)
             .text()
             .trim()
             .parse::<u64>()
-            .map_err(|_| "UDP reconnect interval must be a valid number (ms)".to_owned())?;
+            .map_err(|_| {
+                tr(
+                    "UDP reconnect interval must be a valid number (ms)",
+                    "Интервал переподключения UDP должен быть числом (мс)",
+                )
+                .to_owned()
+            })?;
         let cfg = ProxyConfig {
             enabled: state.enabled,
             scheme: state.scheme,
@@ -172,7 +191,7 @@ impl Root {
             connect_timeout_ms,
             reconnect_interval_ms,
         };
-        cfg.validate().map_err(str::to_owned)?;
+        cfg.validate().map_err(|e| translate_validate_error(e).to_owned())?;
         Ok(cfg)
     }
 
@@ -184,16 +203,35 @@ impl Root {
         if let Some(state) = &mut self.proxy_settings {
             state.testing = false;
             let tcp_part = if res.tcp_ok {
-                format!("TCP OK ({} ms)", res.tcp_ms.unwrap_or(0))
+                if is_ru() {
+                    format!("TCP OK ({} мс)", res.tcp_ms.unwrap_or(0))
+                } else {
+                    format!("TCP OK ({} ms)", res.tcp_ms.unwrap_or(0))
+                }
             } else {
-                format!("TCP failed: {}", res.tcp_error.as_deref().unwrap_or("error"))
+                let err = res
+                    .tcp_error
+                    .as_deref()
+                    .unwrap_or_else(|| tr("error", "ошибка"));
+                if is_ru() {
+                    format!("Ошибка TCP: {err}")
+                } else {
+                    format!("TCP failed: {err}")
+                }
             };
             let msg = match res.udp_ok {
                 Some(true) => format!("{tcp_part}  •  UDP OK"),
-                Some(false) => format!(
-                    "{tcp_part}  •  UDP failed: {}",
-                    res.udp_error.as_deref().unwrap_or("error")
-                ),
+                Some(false) => {
+                    let err = res
+                        .udp_error
+                        .as_deref()
+                        .unwrap_or_else(|| tr("error", "ошибка"));
+                    if is_ru() {
+                        format!("{tcp_part}  •  Ошибка UDP: {err}")
+                    } else {
+                        format!("{tcp_part}  •  UDP failed: {err}")
+                    }
+                }
                 None => tcp_part,
             };
             let all_ok = res.tcp_ok && res.udp_ok != Some(false);
@@ -280,7 +318,7 @@ impl Root {
             .flex()
             .flex_col()
             .gap(px(16.))
-            .child(heading("Proxy"))
+            .child(heading(tr("Proxy", "Прокси")))
             .child(
                 div()
                     .flex()
@@ -298,13 +336,16 @@ impl Root {
                                     .text_size(px(16.))
                                     .font_weight(FontWeight(500.))
                                     .text_color(color("--text-strong"))
-                                    .child("Enable Proxy"),
+                                    .child(tr("Enable Proxy", "Включить прокси")),
                             )
                             .child(
                                 div()
                                     .text_size(px(14.))
                                     .text_color(color("--text-subtle"))
-                                    .child("Route REST, Gateway, CDN, and Voice/Go Live traffic through a proxy without external hooks."),
+                                    .child(tr(
+                                        "Route REST, Gateway, CDN, and Voice/Go Live traffic through a proxy without external hooks.",
+                                        "Направлять трафик REST, Gateway, CDN и голоса/демонстрации экрана через прокси без сторонних хуков.",
+                                    )),
                             ),
                     )
                     .child(
@@ -326,18 +367,21 @@ impl Root {
                     .flex()
                     .flex_col()
                     .gap(px(8.))
-                    .child(
-                        div()
-                            .text_size(px(16.))
-                            .font_weight(FontWeight(500.))
-                            .text_color(color("--text-strong"))
-                            .child("Protocol"),
-                    )
+                            .child(
+                                div()
+                                    .text_size(px(16.))
+                                    .font_weight(FontWeight(500.))
+                                    .text_color(color("--text-strong"))
+                                    .child(tr("Protocol", "Протокол")),
+                            )
                     .child(
                         radio_row(
                             "settings-proxy-socks5",
-                            "SOCKS5 (TCP + UDP)",
-                            "Full support for chat, media, voice calls, and screen sharing (recommended).",
+                            tr("SOCKS5 (TCP + UDP)", "SOCKS5 (TCP + UDP)"),
+                            tr(
+                                "Full support for chat, media, voice calls, and screen sharing (recommended).",
+                                "Полная поддержка чата, медиа, голосовых звонков и демонстрации экрана (рекомендуется).",
+                            ),
                             scheme == ProxyScheme::Socks5,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -352,8 +396,11 @@ impl Root {
                     .child(
                         radio_row(
                             "settings-proxy-http",
-                            "HTTP (TCP only)",
-                            "Proxies chat, API, and media over HTTP CONNECT. Voice UDP requires SOCKS5.",
+                            tr("HTTP (TCP only)", "HTTP (только TCP)"),
+                            tr(
+                                "Proxies chat, API, and media over HTTP CONNECT. Voice UDP requires SOCKS5.",
+                                "Проксирует чат, API и медиа через HTTP CONNECT. Для голоса по UDP нужен SOCKS5.",
+                            ),
                             scheme == ProxyScheme::Http,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -366,12 +413,21 @@ impl Root {
                         })),
                     )
                     .when(scheme == ProxyScheme::Http, |d| {
+                        static EN_NOTICE: &[(&str, bool)] = &[(
+                            "HTTP proxies do not support UDP. Voice calls and Go Live will use direct UDP when direct fallback is enabled.",
+                            false,
+                        )];
+                        static RU_NOTICE: &[(&str, bool)] = &[(
+                            "HTTP-прокси не поддерживают UDP. Голосовые звонки и демонстрация экрана будут использовать прямое UDP-соединение, если включён резервный переход.",
+                            false,
+                        )];
                         d.child(info_notice(
                             "settings-proxy-http-notice",
-                            &[(
-                                "HTTP proxies do not support UDP. Voice calls and Go Live will use direct UDP when direct fallback is enabled.",
-                                false,
-                            )],
+                            if super::i18n::is_ru() {
+                                RU_NOTICE
+                            } else {
+                                EN_NOTICE
+                            },
                             None,
                             None,
                         ))
@@ -395,13 +451,19 @@ impl Root {
                                     .text_size(px(16.))
                                     .font_weight(FontWeight(500.))
                                     .text_color(color("--text-strong"))
-                                    .child("Fall back to direct connection"),
+                                    .child(tr(
+                                        "Fall back to direct connection",
+                                        "Переключаться на прямое соединение",
+                                    )),
                             )
                             .child(
                                 div()
                                     .text_size(px(14.))
                                     .text_color(color("--text-subtle"))
-                                    .child("If the proxy is unreachable or times out, try connecting directly (useful with Zapret)."),
+                                    .child(tr(
+                                        "If the proxy is unreachable or times out, try connecting directly (useful with Zapret).",
+                                        "Если прокси недоступен или превышает таймаут, пробовать подключаться напрямую (полезно при использовании Zapret).",
+                                    )),
                             ),
                     )
                     .child(
@@ -427,7 +489,7 @@ impl Root {
                             .flex()
                             .flex_col()
                             .gap(px(6.))
-                            .child(field_label("Host"))
+                            .child(field_label(tr("Host", "Хост")))
                             .child(input_box(&host, host_focused)),
                     )
                     .child(
@@ -436,7 +498,7 @@ impl Root {
                             .flex()
                             .flex_col()
                             .gap(px(6.))
-                            .child(field_label("Port"))
+                            .child(field_label(tr("Port", "Порт")))
                             .child(input_box(&port, port_focused)),
                     ),
             )
@@ -450,7 +512,7 @@ impl Root {
                             .flex()
                             .flex_col()
                             .gap(px(6.))
-                            .child(field_label("Username (optional)"))
+                            .child(field_label(tr("Username (optional)", "Логин (необязательно)")))
                             .child(input_box(&username, user_focused)),
                     )
                     .child(
@@ -459,7 +521,7 @@ impl Root {
                             .flex()
                             .flex_col()
                             .gap(px(6.))
-                            .child(field_label("Password (optional)"))
+                            .child(field_label(tr("Password (optional)", "Пароль (необязательно)")))
                             .child(
                                 input_box(&password, pass_focused).child(
                                     div()
@@ -496,7 +558,7 @@ impl Root {
                             .flex()
                             .flex_col()
                             .gap(px(6.))
-                            .child(field_label("Connect Timeout (ms)"))
+                            .child(field_label(tr("Connect Timeout (ms)", "Таймаут подключения (мс)")))
                             .child(input_box(&connect_timeout_ms, timeout_focused)),
                     )
                     .child(
@@ -505,7 +567,10 @@ impl Root {
                             .flex()
                             .flex_col()
                             .gap(px(6.))
-                            .child(field_label("UDP Reconnect Interval (ms)"))
+                            .child(field_label(tr(
+                                "UDP Reconnect Interval (ms)",
+                                "Интервал переподкл. UDP (мс)",
+                            )))
                             .child(input_box(&reconnect_interval_ms, reconnect_focused)),
                     ),
             )
@@ -549,7 +614,11 @@ impl Root {
                     .child(
                         pressable(
                             "settings-proxy-test",
-                            if testing { "Testing..." } else { "Test Connection" },
+                            if testing {
+                                tr("Testing...", "Проверка...")
+                            } else {
+                                tr("Test Connection", "Проверить соединение")
+                            },
                             ButtonKind::Secondary,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -573,15 +642,24 @@ impl Root {
                         })),
                     )
                     .child(
-                        pressable("settings-proxy-reset", "Reset", ButtonKind::Secondary)
+                        pressable(
+                            "settings-proxy-reset",
+                            tr("Reset", "Сбросить"),
+                            ButtonKind::Secondary,
+                        )
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let defaults = ProxyConfig::default();
                                 crate::proxy_store::save_and_apply(defaults.clone());
                                 this.proxy_settings =
                                     Some(ProxySettingsState::from_config(&defaults, cx));
                                 if let Some(state) = &mut this.proxy_settings {
-                                    state.saved_notice =
-                                        Some("Proxy reset to Direct and applied.".to_owned());
+                                    state.saved_notice = Some(
+                                        tr(
+                                            "Proxy reset to Direct and applied.",
+                                            "Прокси сброшен на прямое подключение и применён.",
+                                        )
+                                        .to_owned(),
+                                    );
                                 }
                                 let _ = this.requests.send(crate::net::Request::ProxyChanged);
                                 cx.notify();
@@ -589,7 +667,11 @@ impl Root {
                     )
                     .child(div().flex_1())
                     .child(
-                        pressable("settings-proxy-save", "Save & Apply", ButtonKind::Primary)
+                        pressable(
+                            "settings-proxy-save",
+                            tr("Save & Apply", "Сохранить и применить"),
+                            ButtonKind::Primary,
+                        )
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let cfg = match this.draft_proxy_settings(cx) {
                                     Ok(cfg) => cfg,
@@ -606,14 +688,32 @@ impl Root {
                                 let _ = this.requests.send(crate::net::Request::ProxyChanged);
                                 if let Some(state) = &mut this.proxy_settings {
                                     state.error = None;
-                                    state.saved_notice = Some(format!(
-                                        "Saved ({summary}). Gateway and active connections updated."
-                                    ));
+                                    state.saved_notice = Some(if is_ru() {
+                                        format!(
+                                            "Сохранено ({summary}). Подключения и шлюз обновлены."
+                                        )
+                                    } else {
+                                        format!(
+                                            "Saved ({summary}). Gateway and active connections updated."
+                                        )
+                                    });
                                 }
                                 cx.notify();
                             })),
                     ),
             )
             .into_any_element()]
+    }
+}
+
+fn translate_validate_error(err: &'static str) -> &'static str {
+    if !is_ru() {
+        return err;
+    }
+    match err {
+        "Proxy host cannot be empty" => "Укажите хост прокси",
+        "Proxy host contains whitespace" => "Хост прокси не должен содержать пробелы",
+        "Proxy port must be between 1 and 65535" => "Порт прокси должен быть от 1 до 65535",
+        _ => err,
     }
 }

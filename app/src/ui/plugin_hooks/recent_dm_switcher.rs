@@ -430,11 +430,21 @@ impl Root {
             .text_size(px(14.))
             .font_weight(FontWeight(500.))
             .text_color(color("--white"))
-            .child("Clear RDMS History")
+            .child(crate::ui::settings::i18n::tr(
+                "Clear RDMS History",
+                "Очистить историю RDMS",
+            ))
             .on_click(cx.listener(|this, _, _, cx| {
                 clear();
                 this.recent_dm_cycle = None;
-                this.show_success_toast("Cleared RDMS history".to_owned(), cx);
+                this.show_success_toast(
+                    crate::ui::settings::i18n::tr(
+                        "Cleared RDMS history",
+                        "История RDMS очищена",
+                    )
+                    .to_owned(),
+                    cx,
+                );
                 cx.notify();
             }))
             .into_any_element()

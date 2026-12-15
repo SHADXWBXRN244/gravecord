@@ -249,7 +249,10 @@ impl Root {
                         .text_size(px(16.))
                         .line_height(px(20.))
                         .text_color(color("--text-muted"))
-                        .child("Feeling generous? Give someone the gift of ")
+                        .child(super::i18n::tr(
+                            "Feeling generous? Give someone the gift of ",
+                            "Хотите сделать подарок? Подарите ",
+                        ))
                         .child(
                             div()
                                 .id("gifts-nitro-link")
@@ -261,7 +264,10 @@ impl Root {
                                     this.open_nitro(cx);
                                 })),
                         )
-                        .child(" and make their day!"),
+                        .child(super::i18n::tr(
+                            " and make their day!",
+                            " и порадуйте близкого!",
+                        )),
                 )
                 .into_any_element();
         }
@@ -291,14 +297,21 @@ impl Root {
                             .flex_col()
                             .gap(px(2.))
                             .child(text(
-                                format!("{count}x Unredeemed {title}"),
+                                if super::i18n::is_ru() {
+                                    format!("{count}x Неиспользовано: {title}")
+                                } else {
+                                    format!("{count}x Unredeemed {title}")
+                                },
                                 15.,
                                 20.,
                                 600.,
                                 "--text-strong",
                             ))
                             .child(text(
-                                "Ready to generate a shareable gift link",
+                                super::i18n::tr(
+                                    "Ready to generate a shareable gift link",
+                                    "Готово к созданию подарочной ссылки",
+                                ),
                                 12.,
                                 16.,
                                 400.,
@@ -319,7 +332,10 @@ impl Root {
                             .text_size(px(13.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--white"))
-                            .child("Generate Gift Link")
+                            .child(super::i18n::tr(
+                                "Generate Gift Link",
+                                "Создать подарочную ссылку",
+                            ))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let mut body = json!({ "sku_id": sku_req });
                                 if let Some(ref pid) = plan_req {

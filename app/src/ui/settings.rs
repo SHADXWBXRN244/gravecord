@@ -25,6 +25,7 @@ mod custom_theme;
 pub(in crate::ui) mod footer;
 pub(in crate::ui) mod gift_inventory_page;
 pub(in crate::ui) mod gift_redeem;
+pub(crate) mod i18n;
 mod keybinds;
 mod languages;
 mod model;
@@ -703,7 +704,11 @@ pub(in crate::ui) fn popout_button(
 }
 
 /// `md` text button: 40 tall, at least 100 wide, 15px inside a 1px border.
-fn button(id: impl Into<ElementId>, label: &'static str, kind: ButtonKind) -> impl IntoElement {
+fn button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    kind: ButtonKind,
+) -> impl IntoElement {
     let (background, border, text, hover_background, hover_border) = match kind {
         ButtonKind::Primary => (
             "--control-primary-background-default",
@@ -757,7 +762,7 @@ fn button(id: impl Into<ElementId>, label: &'static str, kind: ButtonKind) -> im
         .line_height(px(20.))
         .font_weight(FontWeight(500.))
         .text_color(color(text))
-        .child(label)
+        .child(label.into())
 }
 
 pub(super) fn mask_icon(path: &str, size: f32, tint: &str) -> gpui::Svg {
@@ -1609,7 +1614,7 @@ impl Root {
                         .text_size(px(16.))
                         .line_height(px(20.))
                         .font_weight(FontWeight(500.))
-                        .child(dc_intl::tr(entry.label)),
+                        .child(i18n::tr_label(entry.label)),
                 ),
         )
         .when(new_badge_after, |this| this.child(new_badge()))
@@ -2254,7 +2259,7 @@ impl Root {
                         .line_height(px(18.))
                         .font_weight(FontWeight(500.))
                         .text_color(color("--text-muted"))
-                        .child(dc_intl::tr(label))
+                        .child(i18n::tr_label(label))
                 }))
                 .child(
                     div().flex().flex_col().gap(px(4.)).children(
@@ -3155,7 +3160,7 @@ impl Root {
                             .line_height(px(20.))
                             .font_weight(FontWeight(500.))
                             .text_color(color("--text-strong"))
-                            .child(dc_intl::tr(label_of(page)))
+                            .child(i18n::tr_label(label_of(page)))
                             .into_any_element(),
                     })
                     .child(

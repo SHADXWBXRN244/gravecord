@@ -42,20 +42,33 @@ impl Root {
                             .text_size(px(13.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child(format!("Startup Phase Breakdown ({} phases)", rows.len())),
+                            .child(if crate::ui::settings::i18n::is_ru() {
+                                format!("Разбивка этапов запуска (этапов: {})", rows.len())
+                            } else {
+                                format!("Startup Phase Breakdown ({} phases)", rows.len())
+                            }),
                     )
                     .child(
-                        super::action_chip("startup-timings-copy", "Copy Report", false, false)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(
-                                    summary_text.clone(),
-                                ));
-                                this.put_app_toast(
-                                    "Copied startup timings to clipboard.".to_owned(),
-                                    true,
-                                    cx,
-                                );
-                            })),
+                        super::action_chip(
+                            "startup-timings-copy",
+                            crate::ui::settings::i18n::tr("Copy Report", "Копировать отчёт"),
+                            false,
+                            false,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(
+                                summary_text.clone(),
+                            ));
+                            this.put_app_toast(
+                                crate::ui::settings::i18n::tr(
+                                    "Copied startup timings to clipboard.",
+                                    "Тайминги запуска скопированы в буфер обмена.",
+                                )
+                                .to_owned(),
+                                true,
+                                cx,
+                            );
+                        })),
                     ),
             )
             .child(

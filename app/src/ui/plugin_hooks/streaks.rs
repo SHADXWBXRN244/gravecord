@@ -357,12 +357,18 @@ impl Root {
                             .hover(|style| {
                                 style.bg(color("--control-critical-primary-background-hover"))
                             })
-                            .child("Log Out of Streaks API")
+                            .child(crate::ui::settings::i18n::tr(
+                                "Log Out of Streaks API",
+                                "Выйти из Streaks API",
+                            ))
                     })
                     .when(!signed_in, |this| {
                         this.bg(color("--control-primary-background-default"))
                             .hover(|style| style.bg(color("--control-primary-background-hover")))
-                            .child("Log In to Streaks API")
+                            .child(crate::ui::settings::i18n::tr(
+                                "Log In to Streaks API",
+                                "Войти в Streaks API",
+                            ))
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let Some(me) = this.streaks_me() else {

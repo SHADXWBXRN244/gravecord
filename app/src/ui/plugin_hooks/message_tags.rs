@@ -532,7 +532,10 @@ impl Root {
                     .text_size(px(16.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("Registered Tags"),
+                    .child(crate::ui::settings::i18n::tr(
+                        "Registered Tags",
+                        "Сохранённые теги",
+                    )),
             )
             .children(tags.into_iter().map(|tag| {
                 let (edit, delete) = (tag.clone(), tag.name.clone());
@@ -591,7 +594,7 @@ impl Root {
                     .text_size(px(14.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--white"))
-                    .child("Create Tag")
+                    .child(dc_intl::tr("Create Tag"))
                     .on_click(cx.listener(|this, _, _, cx| this.open_tag_dialog(None, cx))),
             )
             .into_any_element()

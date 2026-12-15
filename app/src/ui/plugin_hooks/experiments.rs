@@ -6,6 +6,7 @@
 //! applied to the account's experiment stores while the plugin is on (`plugins/experiments.rs`). Not part of the
 //! pinned client.
 
+use super::super::settings::i18n::{is_ru, tr};
 use super::super::{Root, color};
 use crate::editor::{Editor, EditorEvent};
 use crate::plugins::experiments::{
@@ -103,20 +104,23 @@ fn warning_card() -> AnyElement {
                 .line_height(px(20.))
                 .font_weight(FontWeight(600.))
                 .text_color(color("--text-strong"))
-                .child("Hold on!!"),
+                .child(tr("Hold on!!", "Постойте!!")),
         )
-        .child(paragraph(
+        .child(paragraph(tr(
             "Experiments are unreleased Discord features. They might not work, or even break your client or get \
              your account disabled.",
-        ))
-        .child(paragraph(
-            "Only use experiments if you know what you're doing. Gravecord is not responsible for any damage caused \
+            "Эксперименты — это невыпущенные функции Discord. Они могут не работать, сломать клиент или привести к блокировке аккаунта.",
+        )))
+        .child(paragraph(tr(
+            "Only use experiments if you know what you're doing. Shadowcord is not responsible for any damage caused \
              by enabling experiments. If you don't know what an experiment does, ignore it. Do not ask us what \
              experiments do either, we probably don't know.",
-        ))
-        .child(paragraph(
+            "Используйте эксперименты, только если точно понимаете, что делаете. Shadowcord не несёт ответственности за последствия включения экспериментов. Если не знаете, за что отвечает эксперимент — не трогайте его.",
+        )))
+        .child(paragraph(tr(
             "No, you cannot use server-side features like checking the \"Send to Client\" box.",
-        ))
+            "Нет, серверные функции (вроде галочки «Send to Client») здесь использовать нельзя.",
+        )))
         .into_any_element()
 }
 
@@ -185,13 +189,20 @@ impl Root {
             (System::Legacy, Kind::User) => {
                 let assigned = self.stores.experiments.assigned_legacy_bucket(name);
                 (
-                    "Bucket Override",
-                    format!(
-                        "Currently assigned to bucket {}",
-                        assigned.unwrap_or(dc_state::experiments::NOT_ELIGIBLE)
-                    ),
+                    tr("Bucket Override", "Переопределение бакета"),
+                    if is_ru() {
+                        format!(
+                            "Сейчас назначен бакет {}",
+                            assigned.unwrap_or(dc_state::experiments::NOT_ELIGIBLE)
+                        )
+                    } else {
+                        format!(
+                            "Currently assigned to bucket {}",
+                            assigned.unwrap_or(dc_state::experiments::NOT_ELIGIBLE)
+                        )
+                    },
                     assigned.is_some(),
-                    assigned.map_or("None".to_owned(), |bucket| {
+                    assigned.map_or_else(|| tr("None", "Нет").to_owned(), |bucket| {
                         format!("{{\"bucket\": {bucket}}}")
                     }),
                 )
@@ -199,12 +210,19 @@ impl Root {
             (System::Apex, Kind::User) => {
                 let assigned = self.stores.experiments.assigned_variant(name);
                 (
-                    "Variant Override",
-                    assigned.map_or("Currently unassigned".to_owned(), |variant| {
-                        format!("Currently assigned to variant {variant}")
-                    }),
+                    tr("Variant Override", "Переопределение варианта"),
+                    assigned.map_or_else(
+                        || tr("Currently unassigned", "Сейчас вариант не назначен").to_owned(),
+                        |variant| {
+                            if is_ru() {
+                                format!("Сейчас назначен вариант {variant}")
+                            } else {
+                                format!("Currently assigned to variant {variant}")
+                            }
+                        },
+                    ),
                     assigned.is_some(),
-                    assigned.map_or("None".to_owned(), |variant| {
+                    assigned.map_or_else(|| tr("None", "Нет").to_owned(), |variant| {
                         format!("{{\"variantId\": {variant}}}")
                     }),
                 )
@@ -212,23 +230,28 @@ impl Root {
             (System::Legacy, Kind::Guild) => {
                 let buckets = self.experiments_guild_buckets(name);
                 (
-                    "Bucket Override",
-                    format!("Current Assignments: {}", guild_summary(&buckets)),
+                    tr("Bucket Override", "Переопределение бакета"),
+                    format!(
+                        "{}: {}",
+                        tr("Current Assignments", "Текущие назначения"),
+                        guild_summary(&buckets)
+                    ),
                     self.stores.guild_experiments.loaded(name),
-                    "None".to_owned(),
+                    tr("None", "Нет").to_owned(),
                 )
             }
             (System::Apex, Kind::Guild) => (
-                "Bucket Override",
+                tr("Bucket Override", "Переопределение бакета"),
                 format!(
-                    "Current Assignments: {}",
+                    "{}: {}",
+                    tr("Current Assignments", "Текущие назначения"),
                     guild_summary(&vec![
                         dc_state::experiments::NOT_ELIGIBLE;
                         self.stores.guilds.len()
                     ])
                 ),
                 false,
-                "None".to_owned(),
+                tr("None", "Нет").to_owned(),
             ),
         }
     }
@@ -290,8 +313,8 @@ impl Root {
                     .text_size(px(14.))
                     .text_color(color("--text-muted"))
                     .child(match definition.kind {
-                        Kind::User => "User",
-                        Kind::Guild => "Guild",
+                        Kind::User => tr("User", "Пользователь"),
+                        Kind::Guild => tr("Guild", "Сервер"),
                     }),
             );
         let mut row = div()
@@ -358,7 +381,12 @@ impl Root {
             ));
         }
         if overridden.is_some() {
-            select = select.child(option(None, "Clear Override".to_owned(), false, cx));
+            select = select.child(option(
+                None,
+                tr("Clear Override", "Сбросить переопределение").to_owned(),
+                false,
+                cx,
+            ));
         }
         row = row
             .child(
@@ -387,14 +415,16 @@ impl Root {
                         .line_height(px(18.))
                         .text_color(color("--text-subtle"))
                         .child(match (definition.system, definition.kind) {
-                            (System::Legacy, _) | (System::Apex, Kind::User) => {
+                            (System::Legacy, _) | (System::Apex, Kind::User) => tr(
                                 "Warning: Server did not send any experiment config. You may need to check the \
-                                 \"Send to Client\" box in the admin UI."
-                            }
-                            (System::Apex, Kind::Guild) => {
+                                 \"Send to Client\" box in the admin UI.",
+                                "Предупреждение: сервер не прислал конфигурацию эксперимента. Возможно, требуется включить «Send to Client» на сервере.",
+                            ),
+                            (System::Apex, Kind::Guild) => tr(
                                 "Warning: Server did not send an assignment for this experiment. Make sure the \
-                                 experiment is configured to run on the APP surface in the admin UI."
-                            }
+                                 experiment is configured to run on the APP surface in the admin UI.",
+                                "Предупреждение: сервер не прислал назначение для этого эксперимента.",
+                            ),
                         }),
                 )
             });
@@ -421,14 +451,15 @@ impl Root {
                 .child(text)
         };
         row = if details {
-            row.child(debug_title("Server Descriptor"))
+            row.child(debug_title(tr("Server Descriptor", "Дескриптор сервера")))
                 .child(mono(descriptor))
-                .child(debug_title("Override Descriptor"))
-                .child(mono(overridden.map_or("None".to_owned(), |bucket| {
-                    format!("{{\"bucket\": {bucket}, \"override\": true}}")
-                })))
-                .child(debug_title("Recent Exposures"))
-                .child(mono("None".to_owned()))
+                .child(debug_title(tr("Override Descriptor", "Дескриптор переопределения")))
+                .child(mono(overridden.map_or_else(
+                    || tr("None", "Нет").to_owned(),
+                    |bucket| format!("{{\"bucket\": {bucket}, \"override\": true}}"),
+                )))
+                .child(debug_title(tr("Recent Exposures", "Недавние срабатывания")))
+                .child(mono(tr("None", "Нет").to_owned()))
         } else {
             row.child(
                 div().mt(px(8.)).child(
@@ -449,7 +480,7 @@ impl Root {
                             PAGE.with(|page| page.borrow_mut().details.insert(name));
                             cx.notify();
                         }))
-                        .child("More Details \u{bb}"),
+                        .child(tr("More Details \u{bb}", "Подробнее \u{bb}")),
                 ),
             )
         };
@@ -474,7 +505,9 @@ impl Root {
                 let editor = cx.new(|cx| {
                     let mut editor = Editor::new(super::super::editor_style(), cx);
                     editor.set_single_line(true);
-                    editor.set_placeholder("Search experiments".to_owned());
+                    editor.set_placeholder(
+                        tr("Search experiments", "Поиск экспериментов").to_owned(),
+                    );
                     editor
                 });
                 let typing = cx.subscribe(&editor, |_, _, _: &EditorEvent, cx| cx.notify());
@@ -513,7 +546,7 @@ impl Root {
                     .text_size(px(16.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("No Experiments Found")
+                    .child(tr("No Experiments Found", "Эксперименты не найдены"))
                     .into_any_element(),
             );
         }

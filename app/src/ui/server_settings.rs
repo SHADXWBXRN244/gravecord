@@ -8,6 +8,7 @@
 //! `PATCH /guilds/{id}/profile` (module 250527 `_C`).
 
 use super::motion;
+use super::settings::i18n::{is_ru, tr};
 use super::{Root, color, icon, window_controls};
 use crate::editor::{Editor, EditorEvent};
 use crate::net::Request;
@@ -1194,13 +1195,13 @@ impl Root {
                             .flex()
                             .flex_col()
                             .gap(px(4.))
-                            .child(label("Private Profile"))
+                            .child(label(dc_intl::tr("Private Profile")))
                             .child(
                                 div()
                                     .text_size(px(14.))
                                     .line_height(px(18.))
                                     .text_color(color("--text-subtle"))
-                                    .child("When enabled, only server members can view profile content. Non-members won't be able to see this content unless they have an invite."),
+                                    .child(dc_intl::tr("When enabled, only server members can view profile content. Non-members won't be able to see this content unless they have an invite.")),
                             ),
                     )
                     .child(
@@ -1243,22 +1244,22 @@ impl Root {
                     .line_height(px(18.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--text-default"))
-                    .child("Customize how your server appears in invite links and, if enabled, in Server Discovery and Announcement Channel messages"),
+                    .child(dc_intl::tr("Customize how your server appears in invite links and, if enabled, in Server Discovery and Announcement Channel messages")),
             )
-            .child(div().mt(px(40.)).child(Self::field_label("Name")).child(field(open.name.clone(), 40.)))
+            .child(div().mt(px(40.)).child(Self::field_label(dc_intl::tr("Name"))).child(field(open.name.clone(), 40.)))
             .child(divider())
-            .child(label("Icon"))
+            .child(label(dc_intl::tr("Icon")))
             .child(hint("We recommend an image of at least 512x512.").mb(px(8.)))
             .child(icon_buttons)
             .child(divider())
-            .child(label("Banner").mb(px(8.)))
+            .child(label(dc_intl::tr("Banner")).mb(px(8.)))
             .child(grid)
             .child(divider())
-            .child(label("Traits"))
+            .child(label(dc_intl::tr("Traits")))
             .child(hint("Add up to 5 traits to show off your server\u{2019}s interests and personality.").mb(px(8.)))
             .child(trait_rows)
             .child(divider())
-            .child(label("Description"))
+            .child(label(dc_intl::tr("Description")))
             .child(hint("How did your server get started? Why should people join?").mb(px(8.)))
             .child(
                 div()
@@ -1883,7 +1884,7 @@ impl Root {
         let body = div()
             .flex()
             .flex_col()
-            .child(Self::field_label("Enter server name"))
+            .child(Self::field_label(dc_intl::tr("Enter server name")))
             .child(
                 div()
                     .h(px(40.))
@@ -1907,7 +1908,7 @@ impl Root {
                         .text_size(px(12.))
                         .line_height(px(16.))
                         .text_color(color("--text-feedback-critical"))
-                        .child("You didn't enter the server name correctly"),
+                        .child(dc_intl::tr("You didn't enter the server name correctly")),
                 )
             })
             .into_any_element();
@@ -1915,14 +1916,20 @@ impl Root {
         Some(super::modal::render(
             super::modal::Spec {
                 id: "delete-server-modal",
-                title: format!("Delete '{name}'").into(),
+                title: format!("{} '{name}'", tr("Delete", "Удалить")).into(),
                 subtitle: Some(
                     div()
                         .flex()
                         .flex_wrap()
-                        .child("Are you sure you want to delete\u{a0}")
+                        .child(tr(
+                            "Are you sure you want to delete\u{a0}",
+                            "Вы уверены, что хотите удалить\u{a0}",
+                        ))
                         .child(div().font_weight(FontWeight(600.)).child(name.clone()))
-                        .child("? This action cannot be undone.")
+                        .child(tr(
+                            "? This action cannot be undone.",
+                            "? Это действие нельзя отменить.",
+                        ))
                         .into_any_element(),
                 ),
                 body: Some(body),
@@ -1986,10 +1993,14 @@ impl Root {
         super::modal::render(
             super::modal::Spec {
                 id: "delete-server-plugin-modal",
-                title: "Delete server?".into(),
+                title: tr("Delete server?", "Удалить сервер?").into(),
                 subtitle: Some(
                     div()
-                        .child("It's permanent, if that wasn't obvious.")
+                        .child(if is_ru() {
+                            "Это навсегда, если вдруг это неочевидно."
+                        } else {
+                            "It's permanent, if that wasn't obvious."
+                        })
                         .into_any_element(),
                 ),
                 body: None,

@@ -149,14 +149,23 @@ impl Root {
                             .child(secondary.clone()),
                     )
                     .child(
-                        super::action_chip("fake-profile-themes-copy", "Copy 3y3", true, false)
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                        super::action_chip(
+                            "fake-profile-themes-copy",
+                            crate::ui::settings::i18n::tr("Copy 3y3", "Копировать 3y3"),
+                            true,
+                            false,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
                                 let p = hex_to_u32(primary.read(cx).text()).unwrap_or(0x5865f2);
                                 let s = hex_to_u32(secondary.read(cx).text()).unwrap_or(0xeb459e);
                                 let payload = encode_profile_colors(p, s);
                                 cx.write_to_clipboard(ClipboardItem::new_string(payload));
                                 this.put_app_toast(
-                                    "Copied 3y3 profile colors.".to_owned(),
+                                    crate::ui::settings::i18n::tr(
+                                        "Copied 3y3 profile colors.",
+                                        "Цвета профиля 3y3 скопированы.",
+                                    )
+                                    .to_owned(),
                                     true,
                                     cx,
                                 );

@@ -234,28 +234,40 @@ impl Root {
         Some(modal::render(
             modal::Spec {
                 id: "custom-user-colors-modal",
-                title: "Set Custom Color".into(),
+                title: crate::ui::settings::i18n::tr("Set Custom Color", "Задать свой цвет").into(),
                 subtitle: Some(
                     div()
                         .text_color(color("--text-muted"))
-                        .child(format!("Pick a hex color for {title}"))
+                        .child(if crate::ui::settings::i18n::is_ru() {
+                            format!("Выберите hex-цвет для {title}")
+                        } else {
+                            format!("Pick a hex color for {title}")
+                        })
                         .into_any_element(),
                 ),
                 body: Some(body.into_any_element()),
                 buttons: vec![
                     modal::button(
                         "custom-color-clear",
-                        "Reset Color",
+                        crate::ui::settings::i18n::tr("Reset Color", "Сбросить цвет"),
                         Tone::CriticalSecondary,
                         move |this, _, cx| {
                             set_color_hex(target_id, None);
                             close();
-                            this.put_app_toast("Custom color cleared.".to_owned(), true, cx);
+                            this.put_app_toast(
+                                crate::ui::settings::i18n::tr(
+                                    "Custom color cleared.",
+                                    "Пользовательский цвет сброшен.",
+                                )
+                                .to_owned(),
+                                true,
+                                cx,
+                            );
                         },
                     ),
                     modal::button(
                         "custom-color-cancel",
-                        "Cancel",
+                        dc_intl::tr("Cancel"),
                         Tone::Secondary,
                         |_, _, cx| {
                             close();
@@ -264,7 +276,7 @@ impl Root {
                     ),
                     modal::button(
                         "custom-color-save",
-                        "Save Color",
+                        crate::ui::settings::i18n::tr("Save Color", "Сохранить цвет"),
                         if valid {
                             Tone::Primary
                         } else {
@@ -280,7 +292,15 @@ impl Root {
                                 && set_color_hex(target_id, Some(&raw)).is_some()
                             {
                                 close();
-                                this.put_app_toast("Saved custom color.".to_owned(), true, cx);
+                                this.put_app_toast(
+                                    crate::ui::settings::i18n::tr(
+                                        "Saved custom color.",
+                                        "Цвет сохранён.",
+                                    )
+                                    .to_owned(),
+                                    true,
+                                    cx,
+                                );
                             }
                         },
                     ),

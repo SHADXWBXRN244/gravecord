@@ -567,7 +567,10 @@ impl Root {
             .child(
                 action_chip(
                     "tr-open-modal",
-                    "Customize Languages & Auto-Translate",
+                    crate::ui::settings::i18n::tr(
+                        "Customize Languages & Auto-Translate",
+                        "Настроить языки и автоперевод",
+                    ),
                     true,
                     false,
                 )

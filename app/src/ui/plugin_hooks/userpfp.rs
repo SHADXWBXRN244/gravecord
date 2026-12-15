@@ -1121,18 +1121,44 @@ impl Root {
                     .bg(color("--background-feedback-mod-info"))
                     .text_size(px(14.))
                     .text_color(color("--text-default"))
-                    .child("Using the set avatar feature is local only meaning only you see it change."),
+                    .child(crate::ui::settings::i18n::tr(
+                        "Using the set avatar feature is local only meaning only you see it change.",
+                        "Установка аватара работает только локально — изменения видите только вы.",
+                    )),
             )
             .child(
                 div()
                     .flex()
                     .gap(px(8.))
                     .child(
-                        button("userpfp-join", "Join UserPFP Server", true)
-                            .on_click(cx.listener(|this, _, _, cx| this.follow_link(INVITE_LINK, "Join UserPFP Server", cx))),
+                        button(
+                            "userpfp-join",
+                            crate::ui::settings::i18n::tr(
+                                "Join UserPFP Server",
+                                "Сервер UserPFP",
+                            ),
+                            true,
+                        )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.follow_link(
+                                    INVITE_LINK,
+                                    crate::ui::settings::i18n::tr(
+                                        "Join UserPFP Server",
+                                        "Сервер UserPFP",
+                                    ),
+                                    cx,
+                                )
+                            })),
                     )
                     .child(
-                        button("userpfp-support", "Support UserPFP here ♥", false)
+                        button(
+                            "userpfp-support",
+                            crate::ui::settings::i18n::tr(
+                                "Support UserPFP here ♥",
+                                "Поддержать UserPFP ♥",
+                            ),
+                            false,
+                        )
                             .on_click(cx.listener(|_, _, _, cx| cx.open_url(DONATION_URL))),
                     ),
             )

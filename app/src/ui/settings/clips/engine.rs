@@ -921,7 +921,10 @@ impl Root {
                 } else {
                     self.clips_after_save(cx);
                     if !crate::storage::is_capture_run() {
-                        self.show_success_toast("Clip saved".to_owned(), cx);
+                        self.show_success_toast(
+                            super::super::i18n::tr("Clip saved", "Клип сохранён").to_owned(),
+                            cx,
+                        );
                     }
                 }
             }
@@ -936,7 +939,13 @@ impl Root {
                     NoOp::BufferWarmingUp.code()
                 ));
                 if !is_auto && !crate::storage::is_capture_run() {
-                    self.show_app_toast("Clip buffer is still warming up", cx);
+                    self.show_app_toast(
+                        super::super::i18n::tr(
+                            "Clip buffer is still warming up",
+                            "Буфер клипов ещё прогревается",
+                        ),
+                        cx,
+                    );
                 }
             }
             Err(SaveFailure::Error(message)) => {
@@ -955,7 +964,7 @@ impl Root {
                         .engine
                         .note("notification \"Unable to save clip\" (not drawn: no capture of it)");
                     if !crate::storage::is_capture_run() {
-                        self.show_app_toast("Unable to save clip", cx);
+                        self.show_app_toast(dc_intl::tr("Unable to save clip"), cx);
                         self.overlay_clip_notice("1ZbZuh", cx);
                     }
                     self.clips.engine.last_error = Some(message);

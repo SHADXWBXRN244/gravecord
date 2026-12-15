@@ -229,9 +229,15 @@ impl Root {
                 div()
                     .text_size(px(12.))
                     .text_color(color("--text-muted"))
-                    .child(format!(
-                        "Ctrl+Shift+Left/Right cycles themes; Ctrl+Shift+Down resets to Dark; Ctrl+Shift+Alt reloads ({local_count} local JSON files loaded)."
-                    )),
+                    .child(if crate::ui::settings::i18n::is_ru() {
+                        format!(
+                            "Ctrl+Shift+Влево/Вправо — переключить тему; Ctrl+Shift+Вниз — сбросить на Тёмную; Ctrl+Shift+Alt — перезагрузить (загружено локальных JSON: {local_count})."
+                        )
+                    } else {
+                        format!(
+                            "Ctrl+Shift+Left/Right cycles themes; Ctrl+Shift+Down resets to Dark; Ctrl+Shift+Alt reloads ({local_count} local JSON files loaded)."
+                        )
+                    }),
             )
             .child(
                 div()
@@ -239,18 +245,35 @@ impl Root {
                     .items_center()
                     .gap(px(6.))
                     .child(
-                        super::action_chip("qts-prev", "Prev Theme", false, false).on_click(
+                        super::action_chip(
+                            "qts-prev",
+                            crate::ui::settings::i18n::tr("Prev Theme", "Пред. тема"),
+                            false,
+                            false,
+                        )
+                        .on_click(
                             cx.listener(|this, _, _, cx| this.quick_theme_cycle(false, cx)),
                         ),
                     )
                     .child(
-                        super::action_chip("qts-next", "Next Theme", true, false).on_click(
+                        super::action_chip(
+                            "qts-next",
+                            crate::ui::settings::i18n::tr("Next Theme", "След. тема"),
+                            true,
+                            false,
+                        )
+                        .on_click(
                             cx.listener(|this, _, _, cx| this.quick_theme_cycle(true, cx)),
                         ),
                     )
                     .child(
-                        super::action_chip("qts-save-local", "Save Current Custom", false, false)
-                            .on_click(cx.listener(|this, _, _, cx| {
+                        super::action_chip(
+                            "qts-save-local",
+                            crate::ui::settings::i18n::tr("Save Current Custom", "Сохранить текущую"),
+                            false,
+                            false,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
                                 this.save_current_custom_theme_file(cx);
                             })),
                     ),

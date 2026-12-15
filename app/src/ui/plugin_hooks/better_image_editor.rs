@@ -820,7 +820,10 @@ impl Root {
             .child(
                 action_chip(
                     "bie-forget-framing",
-                    "Forget remembered framing",
+                    crate::ui::settings::i18n::tr(
+                        "Forget remembered framing",
+                        "Сбросить сохранённое кадрирование",
+                    ),
                     false,
                     !on_now,
                 )
@@ -830,7 +833,13 @@ impl Root {
                 })),
             )
             .child(
-                action_chip("bie-export-lib", "Export library", false, !on_now).on_click(
+                action_chip(
+                    "bie-export-lib",
+                    crate::ui::settings::i18n::tr("Export library", "Экспорт библиотеки"),
+                    false,
+                    !on_now,
+                )
+                .on_click(
                     cx.listener(|this, _, _, cx| {
                         ensure_loaded();
                         let json_res = BIE.with(|c| {
@@ -852,9 +861,17 @@ impl Root {
                                         let _ = this.update(cx, |root, cx| {
                                             root.put_app_toast(
                                                 if ok {
-                                                    "Exported picture library".to_owned()
+                                                    crate::ui::settings::i18n::tr(
+                                                        "Exported picture library",
+                                                        "Библиотека изображений экспортирована",
+                                                    )
+                                                    .to_owned()
                                                 } else {
-                                                    "Could not export your pictures".to_owned()
+                                                    crate::ui::settings::i18n::tr(
+                                                        "Could not export your pictures",
+                                                        "Не удалось экспортировать изображения",
+                                                    )
+                                                    .to_owned()
                                                 },
                                                 ok,
                                                 cx,
@@ -866,7 +883,11 @@ impl Root {
                             }
                             Err(_) => {
                                 this.put_app_toast(
-                                    "Could not export your pictures".to_owned(),
+                                    crate::ui::settings::i18n::tr(
+                                        "Could not export your pictures",
+                                        "Не удалось экспортировать изображения",
+                                    )
+                                    .to_owned(),
                                     false,
                                     cx,
                                 );
@@ -876,14 +897,26 @@ impl Root {
                 ),
             )
             .child(
-                action_chip("bie-import-lib", "Import library", false, !on_now).on_click(
+                action_chip(
+                    "bie-import-lib",
+                    crate::ui::settings::i18n::tr("Import library", "Импорт библиотеки"),
+                    false,
+                    !on_now,
+                )
+                .on_click(
                     cx.listener(|_, _, _, cx| {
                         let rx = open_paths(
                             PathPromptOptions {
                                 files: true,
                                 directories: false,
                                 multiple: false,
-                                prompt: Some("Import BetterImageEditor library".into()),
+                                prompt: Some(
+                                    crate::ui::settings::i18n::tr(
+                                        "Import BetterImageEditor library",
+                                        "Импорт библиотеки BetterImageEditor",
+                                    )
+                                    .into(),
+                                ),
                             },
                             JSON_FILTERS,
                             cx,
@@ -907,18 +940,30 @@ impl Root {
                                     match res {
                                         Ok(n) => root.put_app_toast(
                                             if n > 0 {
-                                                format!(
-                                                    "Added {n} {}",
-                                                    if n == 1 { "picture" } else { "pictures" }
-                                                )
+                                                if crate::ui::settings::i18n::is_ru() {
+                                                    format!("Добавлено изображений: {n}")
+                                                } else {
+                                                    format!(
+                                                        "Added {n} {}",
+                                                        if n == 1 { "picture" } else { "pictures" }
+                                                    )
+                                                }
                                             } else {
-                                                "Nothing new in that file".to_owned()
+                                                crate::ui::settings::i18n::tr(
+                                                    "Nothing new in that file",
+                                                    "В файле нет новых изображений",
+                                                )
+                                                .to_owned()
                                             },
                                             true,
                                             cx,
                                         ),
                                         Err(_) => root.put_app_toast(
-                                            "Could not read that file".to_owned(),
+                                            crate::ui::settings::i18n::tr(
+                                                "Could not read that file",
+                                                "Не удалось прочитать файл",
+                                            )
+                                            .to_owned(),
                                             false,
                                             cx,
                                         ),
@@ -932,7 +977,16 @@ impl Root {
                 ),
             )
             .child(
-                action_chip("bie-clear-lib", "Clear saved pictures", false, !on_now).on_click(
+                action_chip(
+                    "bie-clear-lib",
+                    crate::ui::settings::i18n::tr(
+                        "Clear saved pictures",
+                        "Очистить сохранённые изображения",
+                    ),
+                    false,
+                    !on_now,
+                )
+                .on_click(
                     cx.listener(|_, _, _, cx| {
                         BIE.with(|c| c.borrow_mut().confirm = Some(ConfirmDialog::ClearLibrary));
                         cx.notify();

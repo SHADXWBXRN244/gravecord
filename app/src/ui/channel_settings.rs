@@ -7,6 +7,7 @@
 use super::server_settings::{
     SIDEBAR_TOTAL_WIDTH, SidebarView, close_tools, content_region, sidebar_region, solid,
 };
+use super::settings::i18n::tr;
 use super::{Root, color, icon, window_controls};
 use crate::editor::{Editor, EditorEvent};
 use crate::net::Request;
@@ -316,7 +317,7 @@ impl Root {
         });
         let topic = cx.new(|cx| {
             let mut editor = Editor::new(super::editor_style(), cx);
-            editor.set_placeholder("Let everyone know how to use this channel!".to_owned());
+            editor.set_placeholder(dc_intl::tr("Let everyone know how to use this channel!").to_owned());
             editor.set_text(&saved.topic);
             editor
         });
@@ -809,7 +810,7 @@ impl Root {
                 .mb(px(8.))
                 .flex()
                 .flex_col()
-                .child(Self::field_label("Slowmode"))
+                .child(Self::field_label(dc_intl::tr("Slowmode")))
                 .child(self.select_field(
                     Select::Slowmode,
                     slowmode_label(open.slowmode),
@@ -866,7 +867,7 @@ impl Root {
                 .py(px(8.))
                 .flex()
                 .flex_col()
-                .child(Self::field_label("Content Visibility"))
+                .child(Self::field_label(dc_intl::tr("Content Visibility")))
                 .child(
                     div()
                         .pt(px(8.))
@@ -876,8 +877,11 @@ impl Root {
                         .gap(px(16.))
                         .child(radio(
                             "channel-settings-visibility-default",
-                            "Default",
-                            "Channel content is always visible.",
+                            tr("Default", "По умолчанию"),
+                            tr(
+                                "Channel content is always visible.",
+                                "Содержимое канала всегда видно.",
+                            ),
                             !open.spoiler && !open.nsfw,
                             false,
                             false,
@@ -885,8 +889,11 @@ impl Root {
                         .when(has_spoiler, |list| {
                             list.child(radio(
                                 "channel-settings-visibility-spoiler",
-                                "Spoiler Channel",
-                                "Mark this channel as containing spoilers, so that plot twists, heavy topics, or other sensitive discussions are hidden until users choose to view.",
+                                tr("Spoiler Channel", "Канал со спойлерами"),
+                                tr(
+                                    "Mark this channel as containing spoilers, so that plot twists, heavy topics, or other sensitive discussions are hidden until users choose to view.",
+                                    "Отметить канал как содержащий спойлеры: чувствительный контент будет скрыт, пока пользователь не откроет его.",
+                                ),
                                 open.spoiler && !open.nsfw,
                                 true,
                                 false,
@@ -911,7 +918,7 @@ impl Root {
                 .mt(px(16.))
                 .flex()
                 .flex_col()
-                .child(Self::field_label("Hide After Inactivity"))
+                .child(Self::field_label(dc_intl::tr("Hide After Inactivity")))
                 .child(self.select_field(
                     Select::Archive,
                     archive_label,
@@ -1061,7 +1068,10 @@ impl Root {
                     div()
                         .flex()
                         .flex_col()
-                        .child(Self::field_label("Default Sort Order"))
+                        .child(Self::field_label(tr(
+                            "Default Sort Order",
+                            "Сортировка по умолчанию",
+                        )))
                         .child(self.select_field(
                             Select::ForumSort,
                             sort_label,
@@ -1074,7 +1084,7 @@ impl Root {
                         .flex()
                         .flex_col()
                         .gap(px(8.))
-                        .child(Self::field_label("Tags"))
+                        .child(Self::field_label(dc_intl::tr("Tags")))
                         .child(
                             div()
                                 .flex()
@@ -1105,7 +1115,7 @@ impl Root {
                                                 cx,
                                             );
                                         }))
-                                        .child("Create Tag"),
+                                        .child(dc_intl::tr("Create Tag")),
                                 )
                                 .child(
                                     div()
@@ -1125,7 +1135,7 @@ impl Root {
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.open_forum_default_reaction(channel_id, cx);
                                         }))
-                                        .child("Default Reaction"),
+                                        .child(dc_intl::tr("Default Reaction")),
                                 ),
                         ),
                 )
@@ -1141,7 +1151,7 @@ impl Root {
                     .line_height(px(24.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--text-strong"))
-                    .child("Overview"),
+                    .child(dc_intl::tr("Overview")),
             )
             .child(
                 div()
@@ -1563,7 +1573,7 @@ impl Root {
                                 .line_height(px(20.))
                                 .font_weight(FontWeight(500.))
                                 .text_color(gpui::white())
-                                .child("Careful \u{2014} you have unsaved changes!"),
+                                .child(dc_intl::tr("Careful \u{2014} you have unsaved changes!")),
                         )
                         .child(
                             div()
@@ -1579,7 +1589,7 @@ impl Root {
                                 .font_weight(FontWeight(500.))
                                 .text_color(color("--text-brand"))
                                 .hover(|style| style.underline())
-                                .child("Reset")
+                                .child(dc_intl::tr("Reset"))
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.reset_channel_settings(cx)),
                                 ),
@@ -1601,7 +1611,7 @@ impl Root {
                                 .line_height(px(18.))
                                 .font_weight(FontWeight(500.))
                                 .text_color(gpui::white())
-                                .child("Save Changes")
+                                .child(dc_intl::tr("Save Changes"))
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.save_channel_settings(cx)),
                                 ),

@@ -110,12 +110,25 @@ impl Root {
     pub(in crate::ui) fn more_stickers_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let line_editor = single_line_editor(
             &LINE_URL_EDITOR,
-            "https://store.line.me/stickershop/product/29577/en or Pack ID",
+            crate::ui::settings::i18n::tr(
+                "https://store.line.me/stickershop/product/29577/en or Pack ID",
+                "https://store.line.me/stickershop/product/29577/en или ID набора",
+            ),
             cx,
         );
-        let title_editor = single_line_editor(&CUSTOM_TITLE_EDITOR, "Custom Pack Title", cx);
-        let urls_editor =
-            single_line_editor(&CUSTOM_URLS_EDITOR, "Image URLs separated by commas", cx);
+        let title_editor = single_line_editor(
+            &CUSTOM_TITLE_EDITOR,
+            crate::ui::settings::i18n::tr("Custom Pack Title", "Название набора"),
+            cx,
+        );
+        let urls_editor = single_line_editor(
+            &CUSTOM_URLS_EDITOR,
+            crate::ui::settings::i18n::tr(
+                "Image URLs separated by commas",
+                "Ссылки на картинки через запятую",
+            ),
+            cx,
+        );
         let packs = list_packs();
         let status = STATUS_MSG.with(|s| s.borrow().clone());
 
@@ -128,7 +141,7 @@ impl Root {
                     .text_size(px(12.))
                     .font_weight(FontWeight(700.))
                     .text_color(color("--text-strong"))
-                    .child("Sticker Packs"),
+                    .child(crate::ui::settings::i18n::tr("Sticker Packs", "Наборы стикеров")),
             )
             .child(
                 div()
@@ -149,7 +162,12 @@ impl Root {
                             .child(line_editor.clone()),
                     )
                     .child(
-                        action_chip("more-stickers-add-line", "Add LINE Pack", true, false)
+                        action_chip(
+                            "more-stickers-add-line",
+                            crate::ui::settings::i18n::tr("Add LINE Pack", "Добавить набор LINE"),
+                            true,
+                            false,
+                        )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let raw = line_editor.read(cx).text().to_owned();
                                 if let Some(pack_id) = parse_line_pack_id(&raw) {
@@ -159,8 +177,11 @@ impl Root {
                                         p.borrow_mut().insert(key.clone(), pack_id.clone());
                                     });
                                     STATUS_MSG.with(|s| {
-                                        *s.borrow_mut() =
-                                            Some(format!("Fetching LINE pack {pack_id}..."));
+                                        *s.borrow_mut() = Some(if crate::ui::settings::i18n::is_ru() {
+                                            format!("Загрузка набора LINE {pack_id}...")
+                                        } else {
+                                            format!("Fetching LINE pack {pack_id}...")
+                                        });
                                     });
                                     let _ = this
                                         .requests
@@ -168,7 +189,11 @@ impl Root {
                                 } else {
                                     STATUS_MSG.with(|s| {
                                         *s.borrow_mut() = Some(
-                                            "Enter a valid LINE Store sticker URL or ID.".into(),
+                                            crate::ui::settings::i18n::tr(
+                                                "Enter a valid LINE Store sticker URL or ID.",
+                                                "Введите корректный URL или ID набора LINE Store.",
+                                            )
+                                            .into(),
                                         );
                                     });
                                 }
@@ -208,7 +233,12 @@ impl Root {
                             .child(urls_editor.clone()),
                     )
                     .child(
-                        action_chip("more-stickers-add-custom", "Add Custom Pack", false, false)
+                        action_chip(
+                            "more-stickers-add-custom",
+                            crate::ui::settings::i18n::tr("Add Custom Pack", "Добавить свой набор"),
+                            false,
+                            false,
+                        )
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 let title = title_editor.read(cx).text().to_owned();
                                 let urls = urls_editor.read(cx).text().to_owned();
@@ -218,12 +248,20 @@ impl Root {
                                     title_editor.update(cx, |ed, _| ed.set_text(""));
                                     urls_editor.update(cx, |ed, _| ed.set_text(""));
                                     STATUS_MSG.with(|s| {
-                                        *s.borrow_mut() = Some(format!("Added pack \"{name}\"."));
+                                        *s.borrow_mut() = Some(if crate::ui::settings::i18n::is_ru() {
+                                            format!("Добавлен набор «{name}».")
+                                        } else {
+                                            format!("Added pack \"{name}\".")
+                                        });
                                     });
                                 } else {
                                     STATUS_MSG.with(|s| {
                                         *s.borrow_mut() = Some(
-                                            "Provide a title and at least one http(s) URL.".into(),
+                                            crate::ui::settings::i18n::tr(
+                                                "Provide a title and at least one http(s) URL.",
+                                                "Укажите название и хотя бы одну http(s)-ссылку.",
+                                            )
+                                            .into(),
                                         );
                                     });
                                 }
@@ -255,17 +293,26 @@ impl Root {
                             .truncate()
                             .text_size(px(12.))
                             .text_color(color("--text-default"))
-                            .child(format!(
-                                "{} — {} stickers (by {})",
-                                pack.title,
-                                pack.stickers.len(),
-                                pack.author
-                            )),
+                            .child(if crate::ui::settings::i18n::is_ru() {
+                                format!(
+                                    "{} — {} стик. (от {})",
+                                    pack.title,
+                                    pack.stickers.len(),
+                                    pack.author
+                                )
+                            } else {
+                                format!(
+                                    "{} — {} stickers (by {})",
+                                    pack.title,
+                                    pack.stickers.len(),
+                                    pack.author
+                                )
+                            }),
                     )
                     .child(
                         action_chip(
                             SharedString::from(format!("more-stickers-del-{i}")),
-                            "Delete",
+                            dc_intl::tr("Delete"),
                             false,
                             false,
                         )

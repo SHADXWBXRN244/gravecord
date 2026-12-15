@@ -4,6 +4,7 @@
 //! with cancel button, and custom provider/fallback settings panel.
 
 use super::super::native_dialog::{FileFilter, open_paths};
+use super::super::settings::i18n::{is_ru, tr};
 use super::super::{Root, color, editor_style};
 use super::action_chip;
 use crate::editor::{Editor, EditorEvent};
@@ -423,7 +424,11 @@ impl Root {
         }
         let busy = STATE.with(|s| s.borrow().active_batch.is_some());
         if busy {
-            self.put_app_toast("Upload already in progress".to_owned(), false, cx);
+            self.put_app_toast(
+                tr("Upload already in progress", "Загрузка уже выполняется").to_owned(),
+                false,
+                cx,
+            );
             return;
         }
         let sources: Vec<UploadSource> = paths
@@ -437,7 +442,11 @@ impl Root {
             .collect();
         if sources.is_empty() {
             self.put_app_toast(
-                "File type not allowed by current filter".to_owned(),
+                tr(
+                    "File type not allowed by current filter",
+                    "Тип файла запрещён текущим фильтром",
+                )
+                .to_owned(),
                 false,
                 cx,
             );
@@ -454,7 +463,11 @@ impl Root {
         let cfg = read_config();
         if !is_configured(&cfg) {
             self.put_app_toast(
-                "Please configure FileUpload settings first".to_owned(),
+                tr(
+                    "Please configure FileUpload settings first",
+                    "Сначала настройте параметры FileUpload",
+                )
+                .to_owned(),
                 false,
                 cx,
             );
@@ -462,7 +475,11 @@ impl Root {
         }
         let busy = STATE.with(|s| s.borrow().active_batch.is_some());
         if busy {
-            self.put_app_toast("Upload already in progress".to_owned(), false, cx);
+            self.put_app_toast(
+                tr("Upload already in progress", "Загрузка уже выполняется").to_owned(),
+                false,
+                cx,
+            );
             return;
         }
         self.file_upload_dispatch(vec![UploadSource::Url(url)], cfg, false, cx);
@@ -483,7 +500,7 @@ impl Root {
             st.progress = ProgressView {
                 phase: "preparing".to_owned(),
                 percent: 1,
-                status: "Preparing upload...".to_owned(),
+                status: tr("Preparing upload...", "Подготовка загрузки...").to_owned(),
                 can_cancel: true,
                 ..ProgressView::default()
             };
@@ -499,17 +516,28 @@ impl Root {
     }
 
     pub(in crate::ui) fn file_upload_pick_and_upload(&mut self, cx: &mut Context<Self>) {
+        static EN_FILTERS: &[FileFilter] = &[FileFilter {
+            name: "All files",
+            spec: "*.*",
+        }];
+        static RU_FILTERS: &[FileFilter] = &[FileFilter {
+            name: "Все файлы",
+            spec: "*.*",
+        }];
         let picked = open_paths(
             PathPromptOptions {
                 files: true,
                 directories: false,
                 multiple: true,
-                prompt: Some("Select files for FileUpload".into()),
+                prompt: Some(
+                    tr("Select files for FileUpload", "Выберите файлы для FileUpload").into(),
+                ),
             },
-            &[FileFilter {
-                name: "All files",
-                spec: "*.*",
-            }],
+            if crate::ui::settings::i18n::is_ru() {
+                RU_FILTERS
+            } else {
+                EN_FILTERS
+            },
             cx,
         );
         cx.spawn(async move |this, cx| {
@@ -528,7 +556,7 @@ impl Root {
         if !on() {
             return None;
         }
-        Some("Upload to Host")
+        Some(tr("Upload to Host", "Загрузить на хостинг"))
     }
 
     pub(in crate::ui) fn file_upload_fetched(
@@ -582,7 +610,7 @@ impl Root {
                 return true;
             }
             if body["cancelled"].as_bool() == Some(true) {
-                self.put_app_toast("Upload cancelled".to_owned(), false, cx);
+                self.put_app_toast(tr("Upload cancelled", "Загрузка отменена").to_owned(), false, cx);
             } else if body["ok"].as_bool() == Some(true) {
                 let urls: Vec<String> = body["urls"]
                     .as_array()
@@ -597,12 +625,20 @@ impl Root {
                 if cfg.auto_copy && !joined.is_empty() {
                     cx.write_to_clipboard(ClipboardItem::new_string(joined.clone()));
                     self.put_app_toast(
-                        "Upload successful, URL copied to clipboard".to_owned(),
+                        tr(
+                            "Upload successful, URL copied to clipboard",
+                            "Загрузка завершена, URL скопирован",
+                        )
+                        .to_owned(),
                         true,
                         cx,
                     );
                 } else {
-                    self.put_app_toast("Upload successful".to_owned(), true, cx);
+                    self.put_app_toast(
+                        tr("Upload successful", "Загрузка завершена").to_owned(),
+                        true,
+                        cx,
+                    );
                 }
                 let force_send = body["forceSend"].as_bool() == Some(true);
                 if (force_send || cfg.auto_send) && !joined.is_empty() {
@@ -623,8 +659,15 @@ impl Root {
                     });
                 }
             } else {
-                let err = body["error"].as_str().unwrap_or("Unknown error");
-                self.put_app_toast(format!("Upload failed: {err}"), false, cx);
+                let err = body["error"]
+                    .as_str()
+                    .unwrap_or_else(|| tr("Unknown error", "Неизвестная ошибка"));
+                let msg = if is_ru() {
+                    format!("Ошибка загрузки: {err}")
+                } else {
+                    format!("Upload failed: {err}")
+                };
+                self.put_app_toast(msg, false, cx);
             }
             cx.spawn(async move |this, cx| {
                 cx.background_executor()
@@ -864,7 +907,7 @@ impl Root {
             ServiceType::Zipline => {
                 svc_fields.push(self.labeled_input(
                     "serviceUrl",
-                    "Service URL",
+                    tr("Service URL", "URL сервиса"),
                     cfg.service_url.clone(),
                     "https://your-zipline-instance.com",
                     false,
@@ -872,29 +915,32 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "ziplineToken",
-                    "Zipline Auth Token (stored in system credential store)",
+                    tr(
+                        "Zipline Auth Token (stored in system credential store)",
+                        "Токен Zipline (в системном хранилище ключей)",
+                    ),
                     cfg.secrets.get("ziplineToken").to_owned(),
-                    "Token",
+                    tr("Token", "Токен"),
                     true,
                     cx,
                 ));
                 svc_fields.push(self.labeled_input(
                     "folderId",
-                    "Optional Folder ID",
+                    tr("Optional Folder ID", "ID папки (необязательно)"),
                     cfg.folder_id.clone(),
-                    "Leave empty for no folder",
+                    tr("Leave empty for no folder", "Оставьте пустым без папки"),
                     false,
                     cx,
                 ));
                 svc_fields.push(self.file_upload_toggle_row(
                     "ziplineStripExtension",
-                    "Strip file extension",
+                    tr("Strip file extension", "Удалять расширение файла"),
                     cfg.zipline_strip_extension,
                     cx,
                 ));
                 svc_fields.push(self.file_upload_toggle_row(
                     "ziplineOriginalName",
-                    "Keep original file name",
+                    tr("Keep original file name", "Сохранять исходное имя файла"),
                     cfg.zipline_original_name,
                     cx,
                 ));
@@ -902,9 +948,12 @@ impl Root {
             ServiceType::EzHost => {
                 svc_fields.push(self.labeled_input(
                     "ezHostKey",
-                    "E-Z Host API Key (credential store)",
+                    tr(
+                        "E-Z Host API Key (credential store)",
+                        "API-ключ E-Z Host (хранилище ключей)",
+                    ),
                     cfg.secrets.get("ezHostKey").to_owned(),
-                    "API Key",
+                    tr("API Key", "API-ключ"),
                     true,
                     cx,
                 ));
@@ -912,9 +961,12 @@ impl Root {
             ServiceType::Nest => {
                 svc_fields.push(self.labeled_input(
                     "nestToken",
-                    "Nest Auth Token (credential store)",
+                    tr(
+                        "Nest Auth Token (credential store)",
+                        "Токен Nest (хранилище ключей)",
+                    ),
                     cfg.secrets.get("nestToken").to_owned(),
-                    "Token",
+                    tr("Token", "Токен"),
                     true,
                     cx,
                 ));
@@ -922,15 +974,18 @@ impl Root {
             ServiceType::EncryptingHost => {
                 svc_fields.push(self.labeled_input(
                     "encryptingHostKey",
-                    "Encrypting.host Key (credential store)",
+                    tr(
+                        "Encrypting.host Key (credential store)",
+                        "Ключ Encrypting.host (хранилище ключей)",
+                    ),
                     cfg.secrets.get("encryptingHostKey").to_owned(),
-                    "API Key",
+                    tr("API Key", "API-ключ"),
                     true,
                     cx,
                 ));
                 svc_fields.push(self.labeled_input(
                     "encryptingHostDomains",
-                    "Domains JSON Array",
+                    tr("Domains JSON Array", "JSON-массив доменов"),
                     cfg.encrypting_host_domains.clone(),
                     "[\"offensive\"]",
                     false,
@@ -938,7 +993,7 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "encryptingHostTitle",
-                    "Optional Embed Title",
+                    tr("Optional Embed Title", "Заголовок Embed (необязательно)"),
                     cfg.encrypting_host_title.clone(),
                     "",
                     false,
@@ -946,7 +1001,7 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "encryptingHostColor",
-                    "Optional Embed Color",
+                    tr("Optional Embed Color", "Цвет Embed (необязательно)"),
                     cfg.encrypting_host_color.clone(),
                     "#5865F2",
                     false,
@@ -954,7 +1009,7 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "encryptingHostFakelink",
-                    "Optional Fake Link",
+                    tr("Optional Fake Link", "Фейковая ссылка (необязательно)"),
                     cfg.encrypting_host_fakelink.clone(),
                     "",
                     false,
@@ -991,7 +1046,7 @@ impl Root {
             ServiceType::S3 => {
                 svc_fields.push(self.labeled_input(
                     "s3Endpoint",
-                    "S3 Endpoint URL",
+                    tr("S3 Endpoint URL", "URL S3-эндпоинта"),
                     cfg.s3_endpoint.clone(),
                     "https://s3.amazonaws.com",
                     false,
@@ -999,7 +1054,7 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "s3Bucket",
-                    "Bucket",
+                    tr("Bucket", "Бакет (Bucket)"),
                     cfg.s3_bucket.clone(),
                     "my-bucket",
                     false,
@@ -1007,7 +1062,7 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "s3Region",
-                    "Region",
+                    tr("Region", "Регион"),
                     cfg.s3_region.clone(),
                     "auto",
                     false,
@@ -1015,7 +1070,10 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "s3AccessKeyId",
-                    "Access Key ID (credential store)",
+                    tr(
+                        "Access Key ID (credential store)",
+                        "Access Key ID (хранилище ключей)",
+                    ),
                     cfg.secrets.get("s3AccessKeyId").to_owned(),
                     "Access Key ID",
                     true,
@@ -1023,15 +1081,21 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "s3SecretAccessKey",
-                    "Secret Access Key (credential store)",
+                    tr(
+                        "Secret Access Key (credential store)",
+                        "Secret Access Key (хранилище ключей)",
+                    ),
                     cfg.secrets.get("s3SecretAccessKey").to_owned(),
-                    "Secret Key",
+                    tr("Secret Key", "Секретный ключ"),
                     true,
                     cx,
                 ));
                 svc_fields.push(self.labeled_input(
                     "s3SessionToken",
-                    "Optional Session Token (credential store)",
+                    tr(
+                        "Optional Session Token (credential store)",
+                        "Токен сессии (необязательно, хранилище ключей)",
+                    ),
                     cfg.secrets.get("s3SessionToken").to_owned(),
                     "",
                     true,
@@ -1039,7 +1103,7 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "s3PublicUrl",
-                    "Optional Public Base URL",
+                    tr("Optional Public Base URL", "Публичный базовый URL (необязательно)"),
                     cfg.s3_public_url.clone(),
                     "https://cdn.example.com",
                     false,
@@ -1047,7 +1111,7 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "s3Prefix",
-                    "Optional Key Prefix",
+                    tr("Optional Key Prefix", "Префикс ключа (необязательно)"),
                     cfg.s3_prefix.clone(),
                     "uploads",
                     false,
@@ -1055,7 +1119,7 @@ impl Root {
                 ));
                 svc_fields.push(self.file_upload_toggle_row(
                     "s3ForcePathStyle",
-                    "Use path-style S3 URLs",
+                    tr("Use path-style S3 URLs", "Использовать path-style S3 URL"),
                     cfg.s3_force_path_style,
                     cx,
                 ));
@@ -1063,7 +1127,10 @@ impl Root {
             ServiceType::Catbox => {
                 svc_fields.push(self.labeled_input(
                     "catboxUserhash",
-                    "Optional Catbox Userhash (credential store)",
+                    tr(
+                        "Optional Catbox Userhash (credential store)",
+                        "Userhash Catbox (необязательно, хранилище ключей)",
+                    ),
                     cfg.secrets.get("catboxUserhash").to_owned(),
                     "",
                     true,
@@ -1099,7 +1166,10 @@ impl Root {
             ServiceType::GoFile => {
                 svc_fields.push(self.labeled_input(
                     "gofileToken",
-                    "Optional GoFile API Token (credential store)",
+                    tr(
+                        "Optional GoFile API Token (credential store)",
+                        "API-токен GoFile (необязательно, хранилище ключей)",
+                    ),
                     cfg.secrets.get("gofileToken").to_owned(),
                     "",
                     true,
@@ -1109,7 +1179,10 @@ impl Root {
             ServiceType::PixelVault => {
                 svc_fields.push(self.labeled_input(
                     "pixelVaultKey",
-                    "PixelVault Upload Key (credential store)",
+                    tr(
+                        "PixelVault Upload Key (credential store)",
+                        "Ключ PixelVault (хранилище ключей)",
+                    ),
                     cfg.secrets.get("pixelVaultKey").to_owned(),
                     "",
                     true,
@@ -1119,7 +1192,10 @@ impl Root {
             ServiceType::PixelDrain => {
                 svc_fields.push(self.labeled_input(
                     "pixelDrainKey",
-                    "Optional PixelDrain API Key (credential store)",
+                    tr(
+                        "Optional PixelDrain API Key (credential store)",
+                        "API-ключ PixelDrain (необязательно, хранилище ключей)",
+                    ),
                     cfg.secrets.get("pixelDrainKey").to_owned(),
                     "",
                     true,
@@ -1129,7 +1205,10 @@ impl Root {
             ServiceType::ShareX => {
                 svc_fields.push(self.labeled_input(
                     "sharexConfig",
-                    "ShareX JSON Config (credential store)",
+                    tr(
+                        "ShareX JSON Config (credential store)",
+                        "JSON-конфиг ShareX (хранилище ключей)",
+                    ),
                     cfg.secrets.get("sharexConfig").to_owned(),
                     "{\"RequestURL\":\"https://...\"}",
                     true,
@@ -1141,14 +1220,23 @@ impl Root {
                         .items_center()
                         .gap(px(8.))
                         .child(
-                            action_chip("fu-sx-val", "Validate ShareX Config", false, false)
+                            action_chip(
+                                "fu-sx-val",
+                                tr("Validate ShareX Config", "Проверить конфиг ShareX"),
+                                false,
+                                false,
+                            )
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     let raw = STATE.with(|s| {
                                         s.borrow().secrets.get("sharexConfig").to_owned()
                                     });
                                     match parse_sharex_config(&raw) {
                                         Ok(_) => this.put_app_toast(
-                                            "ShareX config is valid".to_owned(),
+                                            tr(
+                                                "ShareX config is valid",
+                                                "Конфиг ShareX корректен",
+                                            )
+                                            .to_owned(),
                                             true,
                                             cx,
                                         ),
@@ -1157,14 +1245,25 @@ impl Root {
                                 })),
                         )
                         .child(
-                            action_chip("fu-sx-imp", "Import .sxcu/.json", false, false).on_click(
+                            action_chip(
+                                "fu-sx-imp",
+                                tr("Import .sxcu/.json", "Импорт .sxcu/.json"),
+                                false,
+                                false,
+                            ).on_click(
                                 cx.listener(|_, _, _, cx| {
                                     let rx = open_paths(
                                         PathPromptOptions {
                                             files: true,
                                             directories: false,
                                             multiple: false,
-                                            prompt: Some("Select ShareX uploader config".into()),
+                                            prompt: Some(
+                                                tr(
+                                                    "Select ShareX uploader config",
+                                                    "Выберите конфиг загрузчика ShareX",
+                                                )
+                                                .into(),
+                                            ),
                                         },
                                         SX_FILTERS,
                                         cx,
@@ -1194,7 +1293,11 @@ impl Root {
                                                             }
                                                         });
                                                         root.put_app_toast(
-                                                            "Imported ShareX config".to_owned(),
+                                                            tr(
+                                                                "Imported ShareX config",
+                                                                "Конфиг ShareX импортирован",
+                                                            )
+                                                            .to_owned(),
                                                             true,
                                                             cx,
                                                         );
@@ -1223,7 +1326,7 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "webdavUsername",
-                    "Username",
+                    tr("Username", "Имя пользователя"),
                     cfg.webdav_username.clone(),
                     "",
                     false,
@@ -1231,7 +1334,10 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "webdavPassword",
-                    "Password / App Token (credential store)",
+                    tr(
+                        "Password / App Token (credential store)",
+                        "Пароль / токен приложения (хранилище ключей)",
+                    ),
                     cfg.secrets.get("webdavPassword").to_owned(),
                     "",
                     true,
@@ -1239,7 +1345,7 @@ impl Root {
                 ));
                 svc_fields.push(self.labeled_input(
                     "webdavDirectory",
-                    "Optional Subdirectory",
+                    tr("Optional Subdirectory", "Подпапка (необязательно)"),
                     cfg.webdav_directory.clone(),
                     "uploads",
                     false,
@@ -1307,7 +1413,10 @@ impl Root {
                     div()
                         .text_size(px(12.))
                         .text_color(color("--text-muted"))
-                        .child("No account credentials required for this host.")
+                        .child(tr(
+                            "No account credentials required for this host.",
+                            "Для этого хостинга учётные данные не требуются.",
+                        ))
                         .into_any_element(),
                 );
             }
@@ -1343,7 +1452,7 @@ impl Root {
                             .child(
                                 action_chip(
                                     SharedString::from(format!("fu-fb-up-{i}")),
-                                    "Up",
+                                    tr("Up", "Вверх"),
                                     false,
                                     i == 0,
                                 )
@@ -1372,7 +1481,7 @@ impl Root {
                             .child(
                                 action_chip(
                                     SharedString::from(format!("fu-fb-dn-{i}")),
-                                    "Down",
+                                    tr("Down", "Вниз"),
                                     false,
                                     i + 1 >= order.len(),
                                 )
@@ -1416,7 +1525,7 @@ impl Root {
                     .text_size(px(13.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("Upload Service"),
+                    .child(tr("Upload Service", "Сервис загрузки")),
             )
             .child(div().flex().flex_wrap().gap(px(6.)).children(service_chips))
             .children(svc_fields)
@@ -1430,67 +1539,67 @@ impl Root {
                     .gap(px(6.))
                     .child(self.file_upload_toggle_row(
                         "disableFallbacks",
-                        "Disable fallback upload services",
+                        tr("Disable fallback upload services", "Отключить резервные сервисы загрузки"),
                         cfg.disable_fallbacks,
                         cx,
                     ))
                     .child(self.file_upload_toggle_row(
                         "autoCopy",
-                        "Auto-copy uploaded URL",
+                        tr("Auto-copy uploaded URL", "Копировать ссылку автоматически"),
                         cfg.auto_copy,
                         cx,
                     ))
                     .child(self.file_upload_toggle_row(
                         "autoSend",
-                        "Insert uploaded URL in chat input",
+                        tr("Insert uploaded URL in chat input", "Вставлять ссылку в поле ввода чата"),
                         cfg.auto_send,
                         cx,
                     ))
                     .child(self.file_upload_toggle_row(
                         "autoFormat",
-                        "Wrap inserted URL in angle brackets",
+                        tr("Wrap inserted URL in angle brackets", "Оборачивать ссылку в угловые скобки <...>"),
                         cfg.auto_format,
                         cx,
                     ))
                     .child(self.file_upload_toggle_row(
                         "bypassDiscordUpload",
-                        "Bypass Discord uploads and use FileUpload instead",
+                        tr("Bypass Discord uploads and use FileUpload instead", "Обходить загрузку Discord и использовать FileUpload"),
                         cfg.bypass_discord_upload,
                         cx,
                     ))
                     .child(self.file_upload_toggle_row(
                         "bypassDiscordUploadOnlyOverLimit",
-                        "Only bypass when files exceed limit",
+                        tr("Only bypass when files exceed limit", "Только при превышении лимита размера Discord"),
                         cfg.bypass_discord_upload_only_over_limit,
                         cx,
                     ))
                     .child(self.file_upload_toggle_row(
                         "stripQueryParams",
-                        "Strip query params from uploaded URLs",
+                        tr("Strip query params from uploaded URLs", "Удалять query-параметры из загруженных URL"),
                         cfg.strip_query_params,
                         cx,
                     ))
                     .child(self.file_upload_toggle_row(
                         "embedProxyEnabled",
-                        "Wrap video URLs with discord.nfp.is embed proxy",
+                        tr("Wrap video URLs with discord.nfp.is embed proxy", "Оборачивать видеоссылки в embed-прокси discord.nfp.is"),
                         cfg.embed_proxy_enabled,
                         cx,
                     ))
                     .child(self.file_upload_toggle_row(
                         "apngToGif",
-                        "Convert APNG uploads to animated GIF",
+                        tr("Convert APNG uploads to animated GIF", "Конвертировать APNG в анимированный GIF"),
                         cfg.apng_to_gif,
                         cx,
                     ))
                     .child(self.file_upload_toggle_row(
                         "preserveOriginalFilename",
-                        "Preserve original filename",
+                        tr("Preserve original filename", "Сохранять исходное имя файла"),
                         cfg.preserve_original_filename,
                         cx,
                     ))
                     .child(self.labeled_input(
                         "uploadAllowedFileTypes",
-                        "Allowed File Extensions (empty = all)",
+                        tr("Allowed File Extensions (empty = all)", "Разрешённые расширения (пусто = все)"),
                         cfg.upload_allowed_file_types.clone(),
                         "png,jpg,gif,mp4",
                         false,
@@ -1515,10 +1624,15 @@ impl Root {
                                     .text_size(px(12.))
                                     .font_weight(FontWeight(600.))
                                     .text_color(color("--text-strong"))
-                                    .child("Fallback Order"),
+                                    .child(tr("Fallback Order", "Резервный порядок")),
                             )
                             .child(
-                                action_chip("fu-fb-reset", "Reset to default", false, false)
+                                action_chip(
+                                    "fu-fb-reset",
+                                    tr("Reset to default", "Сбросить"),
+                                    false,
+                                    false,
+                                )
                                     .on_click(cx.listener(|_, _, _, cx| {
                                         let def = FALLBACK_SERVICE_ORDER
                                             .iter()

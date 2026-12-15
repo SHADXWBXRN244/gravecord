@@ -147,21 +147,35 @@ impl Root {
                             .text_size(px(13.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("Scan a QR code"),
+                            .child(crate::ui::settings::i18n::tr(
+                                "Scan a QR code",
+                                "Сканировать QR-код",
+                            )),
                     )
                     .child(
                         div()
                             .text_size(px(12.))
                             .text_color(color("--text-muted"))
                             .child(if enabled {
-                                "Approve another Discord login by scanning or pasting its QR code."
+                                crate::ui::settings::i18n::tr(
+                                    "Approve another Discord login by scanning or pasting its QR code.",
+                                    "Подтвердите вход в Discord на другом устройстве, отсканировав или вставив QR-код.",
+                                )
                             } else {
-                                "Enable LoginWithQR to scan a Remote Auth QR code."
+                                crate::ui::settings::i18n::tr(
+                                    "Enable LoginWithQR to scan a Remote Auth QR code.",
+                                    "Включите LoginWithQR, чтобы сканировать QR-код удалённого входа.",
+                                )
                             }),
                     ),
             )
             .child(
-                action_chip("lwq-settings-open", "Scan QR Code", enabled, !enabled).on_click(
+                action_chip(
+                    "lwq-settings-open",
+                    crate::ui::settings::i18n::tr("Scan QR Code", "Сканировать QR-код"),
+                    enabled,
+                    !enabled,
+                ).on_click(
                     cx.listener(|this, _, _, cx| {
                         this.open_login_with_qr_modal(cx);
                     }),

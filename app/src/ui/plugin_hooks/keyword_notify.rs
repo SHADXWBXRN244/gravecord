@@ -380,7 +380,11 @@ impl Root {
                             .text_size(px(16.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child(format!("Keyword Entry {}", at + 1)),
+                            .child(format!(
+                                "{} {}",
+                                crate::ui::settings::i18n::tr("Keyword Entry", "Правило"),
+                                at + 1
+                            )),
                     ),
             );
             if !folded {
@@ -409,7 +413,7 @@ impl Root {
                     )
                     .child(switch_row(
                         format!("keyword-case-{at}"),
-                        "Ignore Case",
+                        crate::ui::settings::i18n::tr("Ignore Case", "Игнорировать регистр"),
                         "",
                         entry.ignore_case,
                         cx,
@@ -423,8 +427,11 @@ impl Root {
                     ))
                     .child(switch_row(
                         format!("keyword-bots-{at}"),
-                        "Ignore Bots",
-                        "Ignore messages from bots",
+                        crate::ui::settings::i18n::tr("Ignore Bots", "Игнорировать ботов"),
+                        crate::ui::settings::i18n::tr(
+                            "Ignore messages from bots",
+                            "Игнорировать сообщения от ботов",
+                        ),
                         entry.ignore_bots,
                         cx,
                         move |on| {
@@ -444,7 +451,7 @@ impl Root {
         section
             .child(div().child(action_button(
                 "keyword-add-entry",
-                "Add Keyword Entry",
+                crate::ui::settings::i18n::tr("Add Keyword Entry", "Добавить правило"),
                 cx,
                 || {
                     edit_entries(|entries| {

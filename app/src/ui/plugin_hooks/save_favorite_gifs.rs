@@ -167,13 +167,24 @@ impl Root {
             .items_center()
             .gap(px(8.))
             .child(
-                super::action_chip("save-gifs-all", "Export Favorite GIFs (.txt)", true, false)
+                super::action_chip(
+                    "save-gifs-all",
+                    crate::ui::settings::i18n::tr(
+                        "Export Favorite GIFs (.txt)",
+                        "Экспорт избранных GIF (.txt)",
+                    ),
+                    true,
+                    false,
+                )
                     .on_click(cx.listener(|this, _, _, cx| this.save_favorite_gifs_export(cx))),
             )
             .child(
                 super::action_chip(
                     "save-gifs-working",
-                    "Export Working GIFs (.txt)",
+                    crate::ui::settings::i18n::tr(
+                        "Export Working GIFs (.txt)",
+                        "Экспорт рабочих GIF (.txt)",
+                    ),
                     false,
                     false,
                 )

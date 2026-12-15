@@ -223,7 +223,11 @@ impl Root {
                     div()
                         .text_size(px(14.))
                         .text_color(color("--text-strong"))
-                        .child(format!("{title} (order {pos})")),
+                        .child(if crate::ui::settings::i18n::is_ru() {
+                            format!("{title} (порядок {pos})")
+                        } else {
+                            format!("{title} (order {pos})")
+                        }),
                 )
                 .child(
                     div()
@@ -239,7 +243,11 @@ impl Root {
                         .text_size(px(12.))
                         .font_weight(FontWeight(500.))
                         .text_color(color("--control-secondary-text-default"))
-                        .child(if on { "Enabled" } else { "Hidden" })
+                        .child(if on {
+                            crate::ui::settings::i18n::tr("Enabled", "Включено")
+                        } else {
+                            crate::ui::settings::i18n::tr("Hidden", "Скрыто")
+                        })
                         .on_click(cx.listener(move |_, _, _, cx| {
                             crate::plugins::update(|state| {
                                 state.set_value(ID, key, &Value::Bool(!on));
@@ -255,14 +263,20 @@ impl Root {
             .gap(px(8.))
             .child(row(
                 "sbic-toggle-profile",
-                "Discord Profile Badges",
+                crate::ui::settings::i18n::tr(
+                    "Discord Profile Badges",
+                    "Значки профиля Discord",
+                ),
                 "showDiscordProfile",
                 profile_on,
                 p_pos,
             ))
             .child(row(
                 "sbic-toggle-nitro",
-                "Discord Nitro Badge (when profile cached)",
+                crate::ui::settings::i18n::tr(
+                    "Discord Nitro Badge (when profile cached)",
+                    "Значок Discord Nitro (когда профиль в кэше)",
+                ),
                 "showDiscordNitro",
                 nitro_on,
                 n_pos,

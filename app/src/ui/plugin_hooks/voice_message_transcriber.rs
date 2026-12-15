@@ -984,7 +984,11 @@ impl Root {
                 div()
                     .text_size(px(14.))
                     .text_color(color("--text-default"))
-                    .child(format!("Model: {} ({download})", model.model)),
+                    .child(if crate::ui::settings::i18n::is_ru() {
+                        format!("Модель: {} ({download})", model.model)
+                    } else {
+                        format!("Model: {} ({download})", model.model)
+                    }),
             )
             .child(
                 div()
@@ -1000,10 +1004,17 @@ impl Root {
                     .bg(color("--control-critical-primary-background-default"))
                     .when(empty, |this| this.opacity(0.5).cursor_not_allowed())
                     .when(!empty, |this| this.cursor_pointer())
-                    .child(format!(
-                        "Delete all cached files ({:.2} MB)",
-                        size as f64 / 1024. / 1024.
-                    ))
+                    .child(if crate::ui::settings::i18n::is_ru() {
+                        format!(
+                            "Удалить все кэшированные файлы ({:.2} МБ)",
+                            size as f64 / 1024. / 1024.
+                        )
+                    } else {
+                        format!(
+                            "Delete all cached files ({:.2} MB)",
+                            size as f64 / 1024. / 1024.
+                        )
+                    })
                     .on_click(cx.listener(move |_, _, _, cx| {
                         if empty {
                             return;

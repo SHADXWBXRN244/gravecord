@@ -181,7 +181,13 @@ impl Root {
             }
             let ed = cx.new(|cx| {
                 let mut e = Editor::new(super::super::editor_style(), cx);
-                e.set_placeholder("Paste exported whitelist JSON array here...".to_owned());
+                e.set_placeholder(
+                    crate::ui::settings::i18n::tr(
+                        "Paste exported whitelist JSON array here...",
+                        "Вставьте экспортированный JSON-массив белого списка...",
+                    )
+                    .to_owned(),
+                );
                 e
             });
             *slot = Some(ed.clone());
@@ -201,7 +207,11 @@ impl Root {
                         div()
                             .text_size(px(13.))
                             .text_color(color("--text-muted"))
-                            .child(format!("{} whitelisted emojis", entries.len())),
+                            .child(if crate::ui::settings::i18n::is_ru() {
+                                format!("Эмодзи в белом списке: {}", entries.len())
+                            } else {
+                                format!("{} whitelisted emojis", entries.len())
+                            }),
                     )
                     .child(
                         div()
@@ -209,28 +219,46 @@ impl Root {
                             .items_center()
                             .gap(px(6.))
                             .child(
-                                super::action_chip("wl-emoji-export", "Export JSON", true, false)
+                                super::action_chip(
+                                    "wl-emoji-export",
+                                    crate::ui::settings::i18n::tr("Export JSON", "Экспорт JSON"),
+                                    true,
+                                    false,
+                                )
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         let payload = ensure_list(|wl| {
                                             serde_json::to_string_pretty(wl).unwrap_or_default()
                                         });
                                         cx.write_to_clipboard(ClipboardItem::new_string(payload));
                                         this.maybe_whitelist_toast(
-                                            "Copied emoji whitelist JSON to clipboard.".to_owned(),
+                                            crate::ui::settings::i18n::tr(
+                                                "Copied emoji whitelist JSON to clipboard.",
+                                                "JSON белого списка скопирован.",
+                                            )
+                                            .to_owned(),
                                             true,
                                             cx,
                                         );
                                     })),
                             )
                             .child(
-                                super::action_chip("wl-emoji-reset", "Reset", false, false)
+                                super::action_chip(
+                                    "wl-emoji-reset",
+                                    dc_intl::tr("Reset"),
+                                    false,
+                                    false,
+                                )
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         ensure_list(|wl| {
                                             wl.clear();
                                             save_list(wl);
                                         });
                                         this.maybe_whitelist_toast(
-                                            "Cleared whitelisted emojis.".to_owned(),
+                                            crate::ui::settings::i18n::tr(
+                                                "Cleared whitelisted emojis.",
+                                                "Белый список эмодзи очищен.",
+                                            )
+                                            .to_owned(),
                                             true,
                                             cx,
                                         );
@@ -257,7 +285,12 @@ impl Root {
                             .child(import_ed.clone()),
                     )
                     .child(
-                        super::action_chip("wl-emoji-import", "Import", false, false).on_click(
+                        super::action_chip(
+                            "wl-emoji-import",
+                            crate::ui::settings::i18n::tr("Import", "Импорт"),
+                            false,
+                            false,
+                        ).on_click(
                             cx.listener(move |this, _, _, cx| {
                                 let raw = import_ed.read(cx).text().to_owned();
                                 match parse_import(&raw) {
@@ -273,7 +306,11 @@ impl Root {
                                         });
                                         import_ed.update(cx, |ed, _| ed.set_text(""));
                                         this.maybe_whitelist_toast(
-                                            format!("Imported {count} whitelisted emojis."),
+                                            if crate::ui::settings::i18n::is_ru() {
+                                                format!("Импортировано эмодзи: {count}.")
+                                            } else {
+                                                format!("Imported {count} whitelisted emojis.")
+                                            },
                                             true,
                                             cx,
                                         );
@@ -281,7 +318,11 @@ impl Root {
                                     }
                                     Err(err) => {
                                         this.maybe_whitelist_toast(
-                                            format!("Invalid whitelist JSON: {err}"),
+                                            if crate::ui::settings::i18n::is_ru() {
+                                                format!("Некорректный JSON белого списка: {err}")
+                                            } else {
+                                                format!("Invalid whitelist JSON: {err}")
+                                            },
                                             false,
                                             cx,
                                         );

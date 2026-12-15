@@ -1009,14 +1009,24 @@ impl Root {
             .bg(color("--control-secondary-background-default"))
             .text_color(color("--control-secondary-text-default"))
             .text_size(px(16.))
-            .child("Join GlobalBadges Server")
+            .child(crate::ui::settings::i18n::tr(
+                "Join GlobalBadges Server",
+                "Зайти на сервер GlobalBadges",
+            ))
             .child(icon(
                 "link_external_small",
                 16.,
                 "--control-secondary-text-default",
             ))
             .on_click(cx.listener(|this, _, _, cx| {
-                this.follow_link(INVITE_LINK, "Join GlobalBadges Server", cx)
+                this.follow_link(
+                    INVITE_LINK,
+                    crate::ui::settings::i18n::tr(
+                        "Join GlobalBadges Server",
+                        "Зайти на сервер GlobalBadges",
+                    ),
+                    cx,
+                )
             }))
             .into_any_element()
     }

@@ -988,8 +988,14 @@ impl Root {
                             .flex()
                             .flex_col()
                             .gap(px(8.))
-                            .child("Select the data that you'd like to be included in your data package below. You can learn more about each of these selections here.")
-                            .child("Note that some selections, like Messages, may delay the delivery of your package, and it may take us up to 30 days to collect your data. We will send you an email to the address you registered with when the package is ready.")
+                            .child(super::i18n::tr(
+                                "Select the data that you'd like to be included in your data package below. You can learn more about each of these selections here.",
+                                "Выберите данные, которые вы хотите включить в архив ниже.",
+                            ))
+                            .child(super::i18n::tr(
+                                "Note that some selections, like Messages, may delay the delivery of your package, and it may take us up to 30 days to collect your data. We will send you an email to the address you registered with when the package is ready.",
+                                "Учтите, что выбор некоторых категорий, например сообщений, может увеличить срок подготовки архива до 30 дней. Когда данные будут готовы, мы отправим письмо на вашу почту.",
+                            ))
                             .into_any_element(),
                     ),
                     body: Some(

@@ -784,7 +784,7 @@ impl Root {
                                             .text_size(px(13.))
                                             .font_weight(FontWeight(600.))
                                             .text_color(color("--control-primary-text-default"))
-                                            .child("Claim Discount")
+                                            .child(super::i18n::tr("Claim Discount", "Забрать скидку"))
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.settings_extra.dialog = None;
                                                 this.nitro_mgmt_overlay = Some(

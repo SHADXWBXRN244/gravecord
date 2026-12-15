@@ -707,7 +707,10 @@ impl Root {
             .bg(color("--control-secondary-background-default"))
             .text_color(color("--control-secondary-text-default"))
             .text_size(px(16.))
-            .child("Get your own USRBG banner")
+            .child(crate::ui::settings::i18n::tr(
+                "Get your own USRBG banner",
+                "Получить свой баннер USRBG",
+            ))
             .child(icon(
                 "link_external_small",
                 16.,

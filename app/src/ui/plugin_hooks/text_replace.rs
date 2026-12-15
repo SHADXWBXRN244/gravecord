@@ -122,7 +122,10 @@ impl Root {
             style.placeholder = "--input-placeholder-text-default".into();
             let mut editor = Editor::new(style, cx);
             editor.set_single_line(true);
-            editor.set_placeholder_message("Type a message to test rules on");
+            editor.set_placeholder_message(crate::ui::settings::i18n::tr(
+                "Type a message to test rules on",
+                "Введите сообщение для проверки правил",
+            ));
             editor
         });
         let sub = cx.subscribe(&editor, |_, _, _: &EditorEvent, cx| cx.notify());
@@ -177,7 +180,10 @@ impl Root {
                             .line_height(px(20.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("Rule Tester"),
+                            .child(crate::ui::settings::i18n::tr(
+                                "Rule Tester",
+                                "Проверка правил",
+                            )),
                     )
                     .child(
                         div()
@@ -212,7 +218,11 @@ impl Root {
                                 color("--text-default")
                             })
                             .child(if preview.is_empty() {
-                                "Message with rules applied".to_owned()
+                                crate::ui::settings::i18n::tr(
+                                    "Message with rules applied",
+                                    "Сообщение после применения правил",
+                                )
+                                .to_owned()
                             } else {
                                 preview
                             }),
@@ -229,25 +239,35 @@ impl Root {
                             .line_height(px(20.))
                             .font_weight(FontWeight(600.))
                             .text_color(color("--text-strong"))
-                            .child("Import and Export"),
+                            .child(crate::ui::settings::i18n::tr(
+                                "Import and Export",
+                                "Импорт и экспорт",
+                            )),
                     )
                     .child(
                         div()
                             .text_size(px(14.))
                             .line_height(px(18.))
                             .text_color(color("--text-subtle"))
-                            .child(
+                            .child(crate::ui::settings::i18n::tr(
                                 "Export your rules as a JSON file or import rules to add them to your existing rules.",
-                            ),
+                                "Экспортируйте правила в JSON-файл или импортируйте правила, чтобы добавить их к существующим.",
+                            )),
                     )
                     .child(
                         div()
                             .flex()
                             .gap(px(8.))
-                            .child(action_btn("text-replace-export", "Export JSON").on_click(
+                            .child(action_btn(
+                                "text-replace-export",
+                                crate::ui::settings::i18n::tr("Export JSON", "Экспорт JSON"),
+                            ).on_click(
                                 cx.listener(|this, _, _, cx| this.text_replace_export(cx)),
                             ))
-                            .child(action_btn("text-replace-import", "Import JSON").on_click(
+                            .child(action_btn(
+                                "text-replace-import",
+                                crate::ui::settings::i18n::tr("Import JSON", "Импорт JSON"),
+                            ).on_click(
                                 cx.listener(|this, _, _, cx| this.text_replace_import(cx)),
                             )),
                     )

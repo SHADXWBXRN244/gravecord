@@ -512,9 +512,15 @@ impl Root {
                         .font_weight(FontWeight(600.))
                         .text_color(color("--text-strong"))
                         .child(if resolution {
-                            "Resolution presets"
+                            crate::ui::settings::i18n::tr(
+                                "Resolution presets",
+                                "Пресеты разрешения",
+                            )
                         } else {
-                            "Frame rate presets"
+                            crate::ui::settings::i18n::tr(
+                                "Frame rate presets",
+                                "Пресеты частоты кадров",
+                            )
                         }),
                 )
                 .child(chips.child(adder))

@@ -481,8 +481,16 @@ impl Root {
     }
 
     pub(in crate::ui) fn show_me_your_name_settings(&self, cx: &mut Context<Self>) -> AnyElement {
-        let uid_ed = card_editor(|s| &mut s.user_id, "User ID", cx);
-        let nick_ed = card_editor(|s| &mut s.nickname, "Custom nickname", cx);
+        let uid_ed = card_editor(
+            |s| &mut s.user_id,
+            crate::ui::settings::i18n::tr("User ID", "ID пользователя"),
+            cx,
+        );
+        let nick_ed = card_editor(
+            |s| &mut s.nickname,
+            crate::ui::settings::i18n::tr("Custom nickname", "Свой никнейм"),
+            cx,
+        );
         let entries = all_custom_nicknames();
         let mut rows = Vec::new();
         for (uid, nick) in entries {
@@ -508,7 +516,7 @@ impl Root {
                     .child(
                         action_chip(
                             SharedString::from(format!("smyn-rm-{uid}")),
-                            "Remove",
+                            crate::ui::settings::i18n::tr("Remove", "Удалить"),
                             false,
                             false,
                         )
@@ -532,7 +540,11 @@ impl Root {
                     .text_size(px(13.))
                     .font_weight(FontWeight(600.))
                     .text_color(color("--text-strong"))
-                    .child("Custom Nicknames ({custom})"),
+                    .child(format!(
+                        "{} ({})",
+                        crate::ui::settings::i18n::tr("Custom Nicknames", "Свои никнеймы"),
+                        rows.len()
+                    )),
             )
             .child(
                 div()
@@ -565,7 +577,14 @@ impl Root {
                             .items_center()
                             .child(nick_ed),
                     )
-                    .child(action_chip("smyn-add-nick", "Save", true, false).on_click(
+                    .child(
+                        action_chip(
+                            "smyn-add-nick",
+                            crate::ui::settings::i18n::tr("Save", "Сохранить"),
+                            true,
+                            false,
+                        )
+                        .on_click(
                         cx.listener(move |_, _, _, cx| {
                             let raw_id = add_uid.read(cx).text().trim().to_owned();
                             let nick = add_nick.read(cx).text().trim().to_owned();

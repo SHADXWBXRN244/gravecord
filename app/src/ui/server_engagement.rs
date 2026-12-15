@@ -587,7 +587,7 @@ impl Root {
                     .line_height(px(18.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--text-subtle"))
-                    .child(dc_intl::tr("Automatically move members to this channel and mute them when they have been idle for longer than the inactive timeout. This does not affect browsers.")),
+                    .child(dc_intl::tr("Automatically move members to this channel and mute them when they have been idle for longer than the\ninactive timeout. This does not affect browsers.")),
             )
             .child(divider())
             .child(heading("Server Widget"))
@@ -617,8 +617,7 @@ impl Root {
                                 .text_size(px(14.))
                                 .line_height(px(18.))
                                 .text_color(color("--text-subtle"))
-                                .child(dc_intl::tr("If a channel is selected then an invite link will be generated with the widget,
-otherwise only online members and voice channels will be provided.")),
+                                .child(dc_intl::tr("If a channel is selected then an invite link will be generated with the widget,\notherwise only online members and voice channels will be provided.")),
                         ),
                 )
             })
@@ -660,7 +659,10 @@ otherwise only online members and voice channels will be provided.")),
                                 .text_size(px(14.))
                                 .font_weight(FontWeight(500.))
                                 .text_color(color("--control-secondary-text-default"))
-                                .child(dc_intl::tr("Preview Server Hub"))
+                                .child(crate::ui::settings::i18n::tr(
+                                    "Preview Server Hub",
+                                    "Предпросмотр хаба сервера",
+                                ))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.open_guild_space_nux(guild, published, cx);
                                 })),

@@ -728,7 +728,11 @@ impl Root {
                 div()
                     .text_size(px(13.))
                     .text_color(color("--text-muted"))
-                    .child(format!("{count} queued scheduled messages")),
+                    .child(if crate::ui::settings::i18n::is_ru() {
+                        format!("Отложенных сообщений в очереди: {count}")
+                    } else {
+                        format!("{count} queued scheduled messages")
+                    }),
             )
             .child(
                 div()
@@ -736,14 +740,26 @@ impl Root {
                     .items_center()
                     .gap(px(8.))
                     .child(
-                        action_chip("sched-flush-now", "Send Due Now", false, count == 0).on_click(
+                        action_chip(
+                            "sched-flush-now",
+                            crate::ui::settings::i18n::tr("Send Due Now", "Отправить готовые"),
+                            false,
+                            count == 0,
+                        )
+                        .on_click(
                             cx.listener(|this, _, _, cx| {
                                 this.flush_due_scheduled_messages(cx);
                             }),
                         ),
                     )
                     .child(
-                        action_chip("sched-card-view", "View Scheduled", true, false).on_click(
+                        action_chip(
+                            "sched-card-view",
+                            crate::ui::settings::i18n::tr("View Scheduled", "Показать отложенные"),
+                            true,
+                            false,
+                        )
+                        .on_click(
                             cx.listener(|this, _, window, cx| {
                                 this.open_scheduled_messages_list(window, cx);
                             }),

@@ -312,14 +312,20 @@ impl Root {
                 div()
                     .text_size(px(13.))
                     .text_color(color("--text-muted"))
-                    .child("Loading media sources..."),
+                    .child(crate::ui::settings::i18n::tr(
+                        "Loading media sources...",
+                        "Загрузка источников видео...",
+                    )),
             );
         } else if screens.is_empty() && (!include_video || cameras.is_empty()) {
             list = list.child(
                 div()
                     .text_size(px(13.))
                     .text_color(color("--text-muted"))
-                    .child("No media sources found."),
+                    .child(crate::ui::settings::i18n::tr(
+                        "No media sources found.",
+                        "Источники не найдены.",
+                    )),
             );
         } else {
             for (idx, source) in screens.iter().enumerate() {
@@ -356,7 +362,7 @@ impl Root {
                                     .text_size(px(11.))
                                     .font_weight(FontWeight(600.))
                                     .text_color(color("--text-brand"))
-                                    .child("Selected"),
+                                    .child(crate::ui::settings::i18n::tr("Selected", "Выбрано")),
                             )
                         })
                         .on_click(cx.listener(move |_, _, _, cx| {
@@ -393,14 +399,18 @@ impl Root {
                             .justify_between()
                             .text_size(px(13.))
                             .text_color(color("--text-strong"))
-                            .child(format!("Camera: {}", device.name))
+                            .child(format!(
+                                "{}: {}",
+                                crate::ui::settings::i18n::tr("Camera", "Камера"),
+                                device.name
+                            ))
                             .when(selected, |this| {
                                 this.child(
                                     div()
                                         .text_size(px(11.))
                                         .font_weight(FontWeight(600.))
                                         .text_color(color("--text-brand"))
-                                        .child("Selected"),
+                                        .child(crate::ui::settings::i18n::tr("Selected", "Выбрано")),
                                 )
                             })
                             .on_click(cx.listener(move |_, _, _, cx| {
@@ -431,13 +441,19 @@ impl Root {
                                     .text_size(px(15.))
                                     .font_weight(FontWeight(600.))
                                     .text_color(color("--text-strong"))
-                                    .child("Media source to stream"),
+                                    .child(crate::ui::settings::i18n::tr(
+                                        "Media source to stream",
+                                        "Источник для трансляции",
+                                    )),
                             )
                             .child(
                                 div()
                                     .text_size(px(13.))
                                     .text_color(color("--text-subtle"))
-                                    .child("Resets to main screen if not found"),
+                                    .child(crate::ui::settings::i18n::tr(
+                                        "Resets to main screen if not found",
+                                        "Сбрасывается на основной экран, если источник не найден",
+                                    )),
                             ),
                     )
                     .child(
@@ -454,7 +470,11 @@ impl Root {
                             .text_size(px(13.))
                             .font_weight(FontWeight(500.))
                             .text_color(color("--text-strong"))
-                            .child(if loading { "Refreshing..." } else { "Refresh" })
+                            .child(if loading {
+                                crate::ui::settings::i18n::tr("Refreshing...", "Обновление...")
+                            } else {
+                                crate::ui::settings::i18n::tr("Refresh", "Обновить")
+                            })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.refresh_instant_screenshare_sources(include_video, cx);
                             })),

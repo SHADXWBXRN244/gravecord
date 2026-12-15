@@ -238,10 +238,17 @@ impl Root {
         div()
             .text_size(px(12.))
             .text_color(color("--text-muted"))
-            .child(format!(
-                "Configured platforms available: {} (configure individual entries in the Services list above).",
-                PROVIDERS.len()
-            ))
+            .child(if crate::ui::settings::i18n::is_ru() {
+                format!(
+                    "Доступно платформ: {} (отдельные сервисы настраиваются в списке выше).",
+                    PROVIDERS.len()
+                )
+            } else {
+                format!(
+                    "Configured platforms available: {} (configure individual entries in the Services list above).",
+                    PROVIDERS.len()
+                )
+            })
             .into_any_element()
     }
 }

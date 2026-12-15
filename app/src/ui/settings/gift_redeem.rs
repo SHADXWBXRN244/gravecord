@@ -924,7 +924,10 @@ impl Root {
                             .items_center()
                             .gap(px(4.))
                             .child(icon("gift_sound_effect", 12., "--text-brand"))
-                            .child("Includes Sound Effect"),
+                            .child(super::i18n::tr(
+                                "Includes Sound Effect",
+                                "Со звуковым эффектом",
+                            )),
                     );
                 }
                 if info.emoji_id.is_some() || info.emoji_name.is_some() {
@@ -1131,13 +1134,16 @@ impl Root {
                     .line_height(px(16.))
                     .text_color(color("--text-muted"))
                     // `gPt3PE`
-                    .child("This looks like a promotion code.")
+                    .child(super::i18n::tr(
+                        "This looks like a promotion code.",
+                        "Похоже на промокод.",
+                    ))
                     .child(
                         div()
                             .id("gift-promo-link")
                             .cursor_pointer()
                             .text_color(color("--text-link"))
-                            .child("Click here")
+                            .child(super::i18n::tr("Click here", "Нажмите сюда"))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.settings_open_url(
                                     &format!(
@@ -1147,7 +1153,7 @@ impl Root {
                                 );
                             })),
                     )
-                    .child("to redeem."),
+                    .child(super::i18n::tr("to redeem.", "чтобы активировать.")),
             );
         }
         if gift.error || gift.promo {
