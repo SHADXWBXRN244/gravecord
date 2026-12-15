@@ -465,8 +465,8 @@ impl Root {
     pub(super) fn plugin_search_ready(&mut self, cx: &mut Context<Self>) {
         if self.settings_extra.mods.search.is_none() {
             let editor = cx.new(|cx| {
-                let mut editor = crate::editor::Editor::new(super::search::field_style(), cx);
-                editor.set_single_line(true);
+                let mut editor = crate::editor::Editor::search(super::search::field_style(), cx);
+                editor.set_keeps_text(true);
                 editor.set_placeholder_message(if plugins::i18n::is_ru() {
                     "Поиск плагинов"
                 } else {
@@ -483,8 +483,8 @@ impl Root {
         }
         if self.settings_extra.mods.tag_search.is_none() {
             let tag_editor = cx.new(|cx| {
-                let mut editor = crate::editor::Editor::new(super::search::field_style(), cx);
-                editor.set_single_line(true);
+                let mut editor = crate::editor::Editor::search(super::search::field_style(), cx);
+                editor.set_keeps_text(true);
                 editor.set_placeholder_message(if plugins::i18n::is_ru() {
                     "Фильтр по тегам"
                 } else {
@@ -810,7 +810,7 @@ impl Root {
                             div()
                                 .mb(px(8.))
                                 .h(px(40.))
-                                .px(px(8.))
+                                .px(px(8.)).cursor_text().on_mouse_down(gpui::MouseButton::Left,crate::editor::Editor::focus_on_padding(&editor,cx))
                                 .flex()
                                 .items_center()
                                 .gap(px(8.))

@@ -1633,8 +1633,8 @@ impl Root {
                 return ed.clone();
             }
             let ed = cx.new(|cx| {
-                let mut e = Editor::new(editor_style(), cx);
-                e.set_single_line(true);
+                let mut e = Editor::search(editor_style(), cx);
+                e.set_keeps_text(true);
                 e.set_spellcheck(false);
                 e.set_placeholder(
                     "Search themes or paste https://github.com/owner/repo".to_owned(),
