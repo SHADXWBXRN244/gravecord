@@ -2049,7 +2049,7 @@ pub struct Root {
     pub(in crate::ui) first_run_tips_open: bool,
     pub(in crate::ui) first_run_tabs: bool,
     pub(in crate::ui) first_run_clips: bool,
-    pub(in crate::ui) applied_taskbar_icon: Option<(crate::branding::IconSet, Option<gpui::ImageId>)>,
+    pub(in crate::ui) applied_taskbar_icon: Option<(crate::branding::IconSet, Option<u64>)>,
     pub(in crate::ui) taskbar_icon_sync_pending: bool,
     /// Module 698405 (`LurkerJoinPopout`): join-server CTA popout for lurked guilds.
     lurker_popout: Option<blocked::LurkerPopout>,

@@ -109,7 +109,7 @@ pub fn refresh_window_icons(window: &gpui::Window) {
 
 pub fn refresh_window_icons_custom(
     window: &gpui::Window,
-    image_id: gpui::ImageId,
+    image_id: u64,
     small: &[u8],
     large: &[u8],
 ) {

@@ -37,7 +37,7 @@ struct State {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum IconKey {
     Set(crate::branding::IconSet),
-    Custom(gpui::ImageId),
+    Custom(u64),
 }
 
 struct WindowIcons {
@@ -119,7 +119,7 @@ pub(super) fn refresh_icons(window: &gpui::Window) {
 
 pub(super) fn refresh_custom_icons(
     window: &gpui::Window,
-    image_id: gpui::ImageId,
+    image_id: u64,
     small: &[u8],
     large: &[u8],
 ) {

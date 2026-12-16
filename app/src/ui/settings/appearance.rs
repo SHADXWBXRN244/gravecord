@@ -641,7 +641,7 @@ impl Root {
         ))
     }
 
-    fn target_taskbar_app_icon(&self) -> (crate::branding::IconSet, Option<gpui::ImageId>) {
+    fn target_taskbar_app_icon(&self) -> (crate::branding::IconSet, Option<u64>) {
         let set = crate::branding::selected();
         let index = self.app_icon_selected();
         let custom = (index != 0)
