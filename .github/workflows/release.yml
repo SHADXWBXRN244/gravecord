@@ -114,6 +114,29 @@ jobs:
           Copy-Item (Join-Path $dist "shadowcord-setup.exe") (Join-Path $PWD "shadowcord-setup.exe") -Force
           Copy-Item (Join-Path $dist "shadowcord-setup.exe") (Join-Path $PWD "gravecord-setup.exe") -Force
 
+          $setupFile = Get-Item (Join-Path $PWD "shadowcord-setup.exe")
+          $setupHash = (Get-FileHash $setupFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $releaseTag = $tag
+          $releaseName = if ($isNightly) { $nightlyVer } else { "Shadowcord $tag" }
+          $repoSlug = "${{ github.repository }}"
+          $downloadUrl = "https://github.com/$repoSlug/releases/download/$releaseTag/shadowcord-setup.exe"
+          $feedObj = @{
+            tag_name = $releaseTag
+            name = $releaseName
+            draft = $false
+            prerelease = [bool]$isNightly
+            assets = @(
+              @{
+                name = "shadowcord-setup.exe"
+                size = [int64]$setupFile.Length
+                digest = "sha256:$setupHash"
+                browser_download_url = $downloadUrl
+              }
+            )
+          }
+          $feedPath = Join-Path $PWD "update-feed.json"
+          [System.IO.File]::WriteAllText($feedPath, ($feedObj | ConvertTo-Json -Depth 4), [System.Text.UTF8Encoding]::new($false))
+
           $notesPath = Join-Path $PWD "release_notes.md"
           $notesLines = [System.Collections.Generic.List[string]]::new()
           $notesLines.Add('> **Важно:** Автообновления приходят **только на прямую установку** (`shadowcord-setup.exe`). На portable-версию (`shadowcord-portable.zip`) автообновления не приходят.')
@@ -149,3 +172,4 @@ jobs:
             shadowcord-setup.exe
             gravecord-setup.exe
             shadowcord-portable.zip
+            update-feed.json

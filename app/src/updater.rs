@@ -51,8 +51,9 @@ pub const DEFAULT_FEED: &str =
     "https://api.github.com/repos/SHADXWBXRN244/shadowcord/releases/latest";
 /// The renderer checks again every hour on the stable channel (`HOUR` in module 578152).
 pub const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
-/// Nightly builds publish more frequently, so check every 10 minutes while idle.
-pub const NIGHTLY_CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
+/// Nightly builds publish more frequently, so check every 30 minutes while idle (and fall back to
+/// `update-feed.json` from github.com release downloads if the GitHub REST API rate-limits with 403/429).
+pub const NIGHTLY_CHECK_INTERVAL: Duration = Duration::from_secs(30 * 60);
 /// Once an update is already staged on disk, re-check every 3 minutes (ETag `If-None-Match` makes
 /// unchanged 304 responses free against GitHub's rate limit) so a newer nightly or hotfix silently
 /// replaces the staged installer before the user restarts.
@@ -571,6 +572,123 @@ pub async fn check(
     .await
 }
 
+/// HTTP error returned by the update feed (preserved for typed status checks and localized UI messages).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct HttpStatusError(pub reqwest::StatusCode);
+
+impl std::fmt::Display for HttpStatusError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the update feed answered {}", self.0)
+    }
+}
+
+impl std::error::Error for HttpStatusError {}
+
+/// Turns an updater error message into a user-facing RU/EN string for the Updates settings page.
+pub(crate) fn format_status_error(error: &str, ru: bool) -> String {
+    if let Some(rest) = error.strip_prefix("the update feed answered ") {
+        let code = rest
+            .split_whitespace()
+            .next()
+            .and_then(|part| part.parse::<u16>().ok());
+        if matches!(code, Some(403 | 429)) {
+            return if ru {
+                "GitHub временно ограничил проверки, повторим позже".to_owned()
+            } else {
+                "GitHub is rate-limiting update checks, will retry later".to_owned()
+            };
+        }
+        if let Some(code) = code {
+            return if ru {
+                format!("Сервер обновлений ответил {code}")
+            } else {
+                format!("The update server answered {code}")
+            };
+        }
+        return if ru {
+            format!("Сервер обновлений ответил {rest}")
+        } else {
+            format!("The update server answered {rest}")
+        };
+    }
+    error.to_owned()
+}
+
+/// Maps a GitHub REST API release feed URL to its static `update-feed.json` release asset on github.com
+/// so rate-limited IPs (403/429) can check without hitting `api.github.com`.
+pub(crate) fn fallback_feed_for(feed: &Url) -> Option<Url> {
+    if !feed
+        .host_str()
+        .is_some_and(|host| host.eq_ignore_ascii_case("api.github.com"))
+    {
+        return None;
+    }
+    let segments: Vec<&str> = feed.path().trim_matches('/').split('/').collect();
+    let (owner, repo, suffix) = match segments.as_slice() {
+        ["repos", owner, repo, "releases", "latest"] => (
+            *owner,
+            *repo,
+            "releases/latest/download/update-feed.json".to_owned(),
+        ),
+        ["repos", owner, repo, "releases", "tags", tag] if !tag.is_empty() => (
+            *owner,
+            *repo,
+            format!("releases/download/{tag}/update-feed.json"),
+        ),
+        _ => return None,
+    };
+    if owner.is_empty() || repo.is_empty() {
+        return None;
+    }
+    Url::parse(&format!("https://github.com/{owner}/{repo}/{suffix}")).ok()
+}
+
+async fn fetch_feed_bytes(
+    client: &reqwest::Client,
+    url: &Url,
+    github_api: bool,
+) -> Result<Option<Vec<u8>>> {
+    // GitHub answers an unchanged release with 304, which does not count against the 60 requests an hour an address
+    // may make without signing in.
+    let cached = LAST_FEED
+        .lock()
+        .ok()
+        .and_then(|last| last.clone())
+        .filter(|(cached_url, _, _)| cached_url == url);
+    let mut request = client.get(url.clone());
+    if github_api {
+        request = request
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28");
+    }
+    if let Some((_, etag, _)) = &cached {
+        request = request.header("If-None-Match", etag.as_str());
+    }
+    let response = request.send().await?;
+    let status = response.status();
+    if status == reqwest::StatusCode::NOT_FOUND || status == reqwest::StatusCode::GONE {
+        return Ok(None);
+    }
+    if status == reqwest::StatusCode::NOT_MODIFIED
+        && let Some((_, _, body)) = cached
+    {
+        return Ok(Some(body));
+    }
+    if !status.is_success() {
+        return Err(HttpStatusError(status).into());
+    }
+    let etag = response
+        .headers()
+        .get(reqwest::header::ETAG)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let body = read_limited(response, MAX_FEED_BYTES).await?;
+    if let (Some(etag), Ok(mut last)) = (etag, LAST_FEED.lock()) {
+        *last = Some((url.clone(), etag, body.clone()));
+    }
+    Ok(Some(body))
+}
+
 /// [`check`] with the channel's own rule for what counts as an offer ([`is_offer`]).
 pub async fn check_offer(
     client: &reqwest::Client,
@@ -579,45 +697,46 @@ pub async fn check_offer(
     kind: Asset,
     accept: &(dyn Fn(&Version) -> bool + Sync),
 ) -> Result<Check> {
-    // GitHub answers an unchanged release with 304, which does not count against the 60 requests an hour an address
-    // may make without signing in.
-    let cached = LAST_FEED
-        .lock()
-        .ok()
-        .and_then(|last| last.clone())
-        .filter(|(url, _, _)| url == feed);
-    let mut request = client
-        .get(feed.clone())
-        .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28");
-    if let Some((_, etag, _)) = &cached {
-        request = request.header("If-None-Match", etag.as_str());
-    }
-    let response = request.send().await?;
-    let status = response.status();
-    if status == reqwest::StatusCode::NOT_FOUND || status == reqwest::StatusCode::GONE {
-        return Ok(Check::NoUpdate);
-    }
-    let body = if status == reqwest::StatusCode::NOT_MODIFIED
-        && let Some((_, _, body)) = cached
-    {
-        body
-    } else {
-        if !status.is_success() {
-            bail!("the update feed answered {status}");
+    check_offer_with_fallback(
+        client,
+        feed,
+        fallback_feed_for(feed).as_ref(),
+        policy,
+        kind,
+        accept,
+    )
+    .await
+}
+
+async fn check_offer_with_fallback(
+    client: &reqwest::Client,
+    feed: &Url,
+    fallback: Option<&Url>,
+    policy: Policy,
+    kind: Asset,
+    accept: &(dyn Fn(&Version) -> bool + Sync),
+) -> Result<Check> {
+    let primary = fetch_feed_bytes(client, feed, true).await;
+    let (body, source_url) = match primary {
+        Ok(Some(body)) => (body, feed),
+        Ok(None) => return Ok(Check::NoUpdate),
+        Err(error)
+            if error.downcast_ref::<HttpStatusError>().is_some_and(|http| {
+                http.0 == reqwest::StatusCode::FORBIDDEN
+                    || http.0 == reqwest::StatusCode::TOO_MANY_REQUESTS
+            }) =>
+        {
+            let Some(fallback_url) = fallback else {
+                return Err(error);
+            };
+            match fetch_feed_bytes(client, fallback_url, false).await {
+                Ok(Some(body)) => (body, fallback_url),
+                Ok(None) | Err(_) => return Err(error),
+            }
         }
-        let etag = response
-            .headers()
-            .get(reqwest::header::ETAG)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned);
-        let body = read_limited(response, MAX_FEED_BYTES).await?;
-        if let (Some(etag), Ok(mut last)) = (etag, LAST_FEED.lock()) {
-            *last = Some((feed.clone(), etag, body.clone()));
-        }
-        body
+        Err(error) => return Err(error),
     };
-    let manifest = Manifest::parse_for(&body, feed, policy, kind)?;
+    let manifest = Manifest::parse_for(&body, source_url, policy, kind)?;
     Ok(if accept(&manifest.version) {
         Check::Available(Box::new(manifest))
     } else {

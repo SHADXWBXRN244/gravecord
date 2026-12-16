@@ -146,6 +146,7 @@ pub(crate) fn status_text(state: &State, status: &updater::Status) -> (String, S
                 )
                 .to_owned()
             } else if let Some(error) = &status.error {
+                let error = updater::format_status_error(error, ru);
                 if ru {
                     format!("Перезапустите клиент для установки. Ошибка последней проверки: {error}. {checked}")
                 } else {
@@ -222,10 +223,13 @@ pub(crate) fn status_text(state: &State, status: &updater::Status) -> (String, S
             .to_owned(),
         ),
         State::NotAvailable => match &status.error {
-            Some(error) => (
-                tr("The last check failed", "Последняя проверка не удалась").to_owned(),
-                format!("{error}. {checked}").trim().to_owned(),
-            ),
+            Some(error) => {
+                let error = updater::format_status_error(error, ru);
+                (
+                    tr("The last check failed", "Последняя проверка не удалась").to_owned(),
+                    format!("{error}. {checked}").trim().to_owned(),
+                )
+            }
             None if status.last_checked.is_some() => (
                 tr("Shadowcord is up to date", "Установлена актуальная версия Shadowcord")
                     .to_owned(),

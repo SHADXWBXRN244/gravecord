@@ -457,6 +457,8 @@ enum Route {
     Truncated(Vec<u8>, usize),
     /// Answers nothing for this long, then closes the connection.
     Stall(Duration),
+    /// Answers an explicit HTTP status with an empty body.
+    Status(&'static str),
 }
 
 struct Server {
@@ -548,6 +550,9 @@ fn handle(
         }
         Some(Route::Stall(wait)) => {
             std::thread::sleep(*wait);
+        }
+        Some(Route::Status(status)) => {
+            let _ = stream.write_all(head(status, "", 0).as_bytes());
         }
         Some(Route::Truncated(body, sent)) => {
             let _ = stream.write_all(head("200 OK", "", body.len()).as_bytes());
@@ -2368,5 +2373,69 @@ mod at_launch {
             )
             .await
         );
+    }
+
+    #[test]
+    fn fallback_feed_for_maps_github_api_urls_and_skips_others() {
+        let stable = Url::parse("https://api.github.com/repos/SHADXWBXRN244/shadowcord/releases/latest").unwrap();
+        assert_eq!(
+            fallback_feed_for(&stable).unwrap().as_str(),
+            "https://github.com/SHADXWBXRN244/shadowcord/releases/latest/download/update-feed.json"
+        );
+        let nightly = Url::parse("https://api.github.com/repos/SHADXWBXRN244/shadowcord/releases/tags/nightly").unwrap();
+        assert_eq!(
+            fallback_feed_for(&nightly).unwrap().as_str(),
+            "https://github.com/SHADXWBXRN244/shadowcord/releases/download/nightly/update-feed.json"
+        );
+        let custom = Url::parse("https://example.com/update.json").unwrap();
+        assert!(fallback_feed_for(&custom).is_none());
+    }
+
+    #[test]
+    fn format_status_error_localizes_rate_limit_and_http_codes() {
+        assert_eq!(
+            format_status_error("the update feed answered 403 Forbidden", true),
+            "GitHub временно ограничил проверки, повторим позже"
+        );
+        assert_eq!(
+            format_status_error("the update feed answered 429 Too Many Requests", false),
+            "GitHub is rate-limiting update checks, will retry later"
+        );
+        assert_eq!(
+            format_status_error("the update feed answered 502 Bad Gateway", true),
+            "Сервер обновлений ответил 502"
+        );
+    }
+
+    #[tokio::test]
+    async fn check_offer_falls_back_to_static_feed_on_403() {
+        let data = b"setup bytes";
+        let server = Server::start(HashMap::from([
+            ("/api-feed", Route::Status("403 Forbidden")),
+            (
+                "/update-feed.json",
+                Route::Body(feed_json("0.7.0", "shadowcord-setup.exe", data).into_bytes()),
+            ),
+        ]));
+        let primary = server.url("/api-feed");
+        let fallback = server.url("/update-feed.json");
+        let client = client_for(&primary);
+        let outcome = check_offer_with_fallback(
+            &client,
+            &primary,
+            Some(&fallback),
+            Policy::loopback_for_tests(),
+            Asset::Setup,
+            &|offered| is_update(&version("0.6.0"), offered),
+        )
+        .await
+        .unwrap();
+        match outcome {
+            Check::Available(manifest) => {
+                assert_eq!(manifest.version, version("0.7.0"));
+                assert_eq!(manifest.url.path(), "/shadowcord-setup.exe");
+            }
+            Check::NoUpdate => panic!("expected fallback offer"),
+        }
     }
 }
