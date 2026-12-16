@@ -1047,11 +1047,13 @@ impl Root {
             if guild.is_none()
                 && let Some(plate) = pending.nameplate
             {
-                user.nameplate = plate.map(|sku_id| dc_state::collectibles::Nameplate {
-                    sku_id,
-                    label: String::new(),
-                    palette: String::new(),
-                });
+                user.nameplate = plate
+                    .map(|sku_id| dc_state::collectibles::Nameplate {
+                        sku_id,
+                        label: String::new(),
+                        palette: String::new(),
+                    })
+                    .map(std::sync::Arc::new);
             }
             if guild.is_none()
                 && let Some(styles) = &pending.display_name_styles
@@ -1059,7 +1061,7 @@ impl Root {
                 user.display_name_styles = styles.clone().map(Box::new);
             }
             if let Some(tag) = &new_tag {
-                user.tag = tag.clone();
+                user.tag = tag.clone().map(std::sync::Arc::new);
             }
             self.stores.users.insert(me_id, user.clone());
         }
@@ -1260,11 +1262,13 @@ impl Root {
             user.avatar_decoration = Some(Box::new(member_deco));
         }
         if let Some(plate) = &open.pending.nameplate {
-            user.nameplate = plate.map(|sku_id| dc_state::collectibles::Nameplate {
-                sku_id,
-                label: String::new(),
-                palette: String::new(),
-            });
+            user.nameplate = plate
+                .map(|sku_id| dc_state::collectibles::Nameplate {
+                    sku_id,
+                    label: String::new(),
+                    palette: String::new(),
+                })
+                .map(std::sync::Arc::new);
         }
         if let Some(styles) = open
             .trying
@@ -1277,15 +1281,17 @@ impl Root {
             user.display_name_styles = styles.clone().map(Box::new);
         }
         if let Some(choice) = open.pending.primary_guild_id {
-            user.tag = choice.and_then(|guild_id| {
-                let guild = self.stores.guilds.iter().find(|g| g.id == guild_id)?;
-                let (tag, badge) = guild.selectable_server_tag()?;
-                Some(dc_state::ServerTag {
-                    guild_id,
-                    badge: badge.map(str::to_owned),
-                    tag: tag.to_owned(),
+            user.tag = choice
+                .and_then(|guild_id| {
+                    let guild = self.stores.guilds.iter().find(|g| g.id == guild_id)?;
+                    let (tag, badge) = guild.selectable_server_tag()?;
+                    Some(dc_state::ServerTag {
+                        guild_id,
+                        badge: badge.map(str::to_owned),
+                        tag: tag.to_owned(),
+                    })
                 })
-            });
+                .map(std::sync::Arc::new);
         }
         user
     }
