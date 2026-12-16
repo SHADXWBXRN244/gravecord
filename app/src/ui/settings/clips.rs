@@ -642,6 +642,15 @@ impl ClipsState {
         self.store.settings.reminders_enabled
     }
 
+    pub(in crate::ui) fn clips_enabled(&self) -> bool {
+        self.store.settings.clips_enabled
+    }
+
+    pub(in crate::ui) fn set_clips_enabled(&mut self, enabled: bool) {
+        self.store.set_enabled(enabled);
+        self.save();
+    }
+
     /// At start: the stored settings, with the default location resolved as the store does.
     pub(in crate::ui) fn restore() -> Self {
         let (mut store, keybind) = if storage::is_capture_run() {

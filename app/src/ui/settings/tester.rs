@@ -589,6 +589,156 @@ impl Root {
         ]
     }
 
+    pub(in crate::ui) fn dismiss_first_run_tips(&mut self) -> bool {
+        if !self.first_run_tips_open {
+            return false;
+        }
+        self.first_run_tips_open = false;
+        crate::storage::set("shadowcordFirstRunTipsSeen", serde_json::json!(true));
+        true
+    }
+
+    pub(in crate::ui) fn first_run_tips_modal(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.first_run_tips_open {
+            return None;
+        }
+        let card = div()
+            .id("first-run-tips-card")
+            .occlude()
+            .w(px(480.))
+            .max_w_full()
+            .rounded(px(12.))
+            .bg(color("--background-surface-high"))
+            .border_1()
+            .border_color(color("--border-subtle"))
+            .shadow(vec![crate::ui::shadow_high()])
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .p(px(20.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(14.))
+                    .child(label(tr("Set up Shadowcord", "Настроить Shadowcord")))
+                    .child(subtle(tr(
+                        "Choose whether to keep top channel tabs and clip recording enabled. Both can be changed anytime in Settings.",
+                        "Выберите, оставить ли верхние вкладки каналов и фоновую запись клипов включёнными. Оба параметра можно изменить позже в Настройках.",
+                    )))
+                    .child(row(
+                        tr("Tabs on top", "Вкладки сверху"),
+                        tr(
+                            "Channel and chat tabs along the top of the window. Disabling simplifies the layout and saves memory.",
+                            "Панель вкладок каналов и чатов сверху окна. Выключение упрощает интерфейс и экономит память.",
+                        ),
+                        vec![
+                            super::render::plain_switch(
+                                "first-run-tabs".into(),
+                                self.first_run_tabs,
+                                |this, on| {
+                                    this.first_run_tabs = on;
+                                },
+                                cx,
+                            )
+                            .into_any_element(),
+                        ],
+                    ))
+                    .child(row(
+                        tr("Clip recording", "Запись клипов"),
+                        tr(
+                            "Rolling capture buffer for game and stream clips. Keep off if you don't save clips.",
+                            "Кольцевой буфер записи клипов для игр и стримов. Если вы не пользуетесь клипами, лучше выключить.",
+                        ),
+                        vec![
+                            super::render::plain_switch(
+                                "first-run-clips".into(),
+                                self.first_run_clips,
+                                |this, on| {
+                                    this.first_run_clips = on;
+                                },
+                                cx,
+                            )
+                            .into_any_element(),
+                        ],
+                    )),
+            )
+            .child(
+                div()
+                    .px(px(20.))
+                    .py(px(14.))
+                    .bg(color("--background-base-lower"))
+                    .rounded_b(px(12.))
+                    .border_t_1()
+                    .border_color(color("--border-subtle"))
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.))
+                    .child(
+                        pressable(
+                            "first-run-tips-disable-both",
+                            tr("Disable both", "Отключить оба"),
+                            ButtonKind::Secondary,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.first_run_tabs = false;
+                            this.first_run_clips = false;
+                            this.set_desktop_tabs_enabled(false, cx);
+                            if this.clips.clips_enabled() {
+                                this.clips.set_clips_enabled(false);
+                            }
+                            this.dismiss_first_run_tips();
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        pressable(
+                            "first-run-tips-later",
+                            tr("Later", "Позже"),
+                            ButtonKind::Secondary,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.dismiss_first_run_tips();
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        pressable(
+                            "first-run-tips-save",
+                            tr("Save", "Сохранить"),
+                            ButtonKind::Primary,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.set_desktop_tabs_enabled(this.first_run_tabs, cx);
+                            if this.first_run_clips != this.clips.clips_enabled() {
+                                this.clips.set_clips_enabled(this.first_run_clips);
+                            }
+                            this.dismiss_first_run_tips();
+                            cx.notify();
+                        })),
+                    ),
+            );
+
+        Some(
+            div()
+                .id("first-run-tips-backdrop")
+                .occlude()
+                .absolute()
+                .inset_0()
+                .bg(rgba(0x000000b3))
+                .flex()
+                .items_center()
+                .justify_center()
+                .p(px(24.))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.dismiss_first_run_tips();
+                    cx.notify();
+                }))
+                .child(card)
+                .into_any_element(),
+        )
+    }
+
     pub(in crate::ui) fn dismiss_nightly_guide(&mut self) -> bool {
         if !self.nightly_guide_open {
             return false;

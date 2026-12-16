@@ -2046,6 +2046,9 @@ pub struct Root {
     channel_tabs: desktop_tabs::ChannelTabsState,
     pub(in crate::ui) confirm_nightly_switch: bool,
     pub(in crate::ui) nightly_guide_open: bool,
+    pub(in crate::ui) first_run_tips_open: bool,
+    pub(in crate::ui) first_run_tabs: bool,
+    pub(in crate::ui) first_run_clips: bool,
     pub(in crate::ui) applied_taskbar_icon: Option<(crate::branding::IconSet, Option<gpui::ImageId>)>,
     pub(in crate::ui) taskbar_icon_sync_pending: bool,
     /// Module 698405 (`LurkerJoinPopout`): join-server CTA popout for lurked guilds.
@@ -2175,6 +2178,12 @@ impl Root {
         .detach();
         let persisted_full_view = voice_view::PersistedFullView::load();
         let (self_mute, self_deaf) = local_audio::load_self_voice();
+        // Check `CLIPS_STORED` before `ClipsState::restore()` runs and writes it for "default" folder resolution.
+        let fresh_profile = !cfg!(test)
+            && !crate::storage::is_capture_run()
+            && crate::storage::get(settings::CLIPS_STORED).is_none()
+            && crate::storage::get("shadowcordFirstRunTipsSeen").is_none();
+        let first_run_tabs = desktop_tabs::preference();
         Self {
             stores: {
                 let mut stores = Stores::default();
@@ -2771,6 +2780,9 @@ impl Root {
                 && !crate::storage::get("shadowcordNightlyGuideSeen")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false),
+            first_run_tips_open: fresh_profile,
+            first_run_tabs,
+            first_run_clips: false,
             applied_taskbar_icon: None,
             taskbar_icon_sync_pending: false,
             lurker_popout: None,
@@ -5877,6 +5889,7 @@ impl Root {
             self.game_leaderboard_overlay.is_some(),
             self.icymi.open,
             self.confirm_nightly_switch,
+            self.first_run_tips_open,
             self.nightly_guide_open,
             self.verify_email_modal.is_some(),
             self.server_shop_purchase_success.is_some(),
@@ -6218,6 +6231,7 @@ impl Root {
             || self.age_verify_aux.take().is_some()
             || self.favorites_thread_settings.take().is_some()
             || std::mem::take(&mut self.confirm_nightly_switch)
+            || self.dismiss_first_run_tips()
             || self.dismiss_nightly_guide()
             || self.favorites_limit_upsell.take().is_some()
             || self.conjure_agent_browser.take().is_some()
@@ -21942,7 +21956,12 @@ impl Render for Root {
             .children(self.invisible_chat_modals(cx))
             .children(self.timezones_modal(cx))
             .children(self.translate_modal(cx))
-            .children(self.nightly_guide_modal(cx))
+            .children(self.first_run_tips_modal(cx))
+            .children(
+                (!self.first_run_tips_open)
+                    .then(|| self.nightly_guide_modal(cx))
+                    .flatten(),
+            )
             .children(self.nightly_confirm_modal(cx))
             .children(self.collapsible_ui_detached_user_area(cx))
             .children(self.collapsible_ui_restore_pill(cx))

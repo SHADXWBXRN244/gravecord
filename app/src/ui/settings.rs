@@ -65,6 +65,7 @@ pub(in crate::ui) use voice::{Talk, set_push_to_talk_held};
 pub(in crate::ui) mod voice_camera;
 pub(super) use actions::State as ActionsState;
 pub(super) use clips::ClipsState;
+pub(super) use clips::STORED as CLIPS_STORED;
 pub(super) use keybinds::Source as KeybindSource;
 pub(super) use proxy::ProxySettingsState;
 pub(super) use voice::{
