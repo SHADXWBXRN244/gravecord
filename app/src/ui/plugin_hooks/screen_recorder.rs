@@ -157,20 +157,21 @@ pub(super) fn plus_label_in(state: &State, recording: bool) -> Option<&'static s
 fn translate_screen_error(err: &str) -> &str {
     match err {
         "The graphics driver could not start screen capture" => crate::ui::settings::i18n::tr(
-            err,
+            "The graphics driver could not start screen capture",
             "Графическому драйверу не удалось запустить захват экрана",
         ),
         "The shared window or display was closed" => crate::ui::settings::i18n::tr(
-            err,
+            "The shared window or display was closed",
             "Выбранное окно или экран были закрыты",
         ),
         "Screen capture ended while the shared source still exists" => crate::ui::settings::i18n::tr(
-            err,
+            "Screen capture ended while the shared source still exists",
             "Захват экрана завершился, хотя источник ещё открыт",
         ),
-        "Screen capture cancelled" => {
-            crate::ui::settings::i18n::tr(err, "Захват экрана отменён")
-        }
+        "Screen capture cancelled" => crate::ui::settings::i18n::tr(
+            "Screen capture cancelled",
+            "Захват экрана отменён",
+        ),
         _ => err,
     }
 }
@@ -408,7 +409,8 @@ impl Root {
                                 true
                             }
                             Some(Err(err)) => {
-                                let err = translate_screen_error(&err);
+                                let raw = err.to_string();
+                                let err = translate_screen_error(&raw);
                                 picker.error = Some(if crate::ui::settings::i18n::is_ru() {
                                     format!("Не удалось начать запись: {err}")
                                 } else {
