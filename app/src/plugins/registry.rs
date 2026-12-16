@@ -1756,7 +1756,7 @@ pub(crate) const DEFS: &[Def] = &[
     Def {
         id: "AutoJumpToMessage",
         name: "AutoJumpToMessage",
-        description: "Switches to the channel of a new message notification, even while gravecord is in the background.",
+        description: "Switches to the channel of a new message notification, even while Shadowcord is in the background.",
         origin: Origin::Equicord,
         source: "src/equicordplugins/autoJumpToMessage/index.ts",
         authors: &["k304"],
@@ -1764,7 +1764,7 @@ pub(crate) const DEFS: &[Def] = &[
         settings: &[Setting {
             key: "onlyWhenUnfocused",
             label: "Only When Unfocused",
-            description: "Only switch while gravecord is in the background. Disable the plugin to stop automatic switching.",
+            description: "Only switch while Shadowcord is in the background. Disable the plugin to stop automatic switching.",
             kind: Kind::Switch { default: true },
         }],
     },

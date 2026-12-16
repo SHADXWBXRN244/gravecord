@@ -355,7 +355,15 @@ impl Root {
                                     if let Some(request) = confirmed_removal(id, action, current) {
                                         let _ = this.requests.send(request);
                                     } else {
-                                        this.put_app_toast("The thread or your permissions changed. Open the menu again.".to_owned(), false, cx);
+                                        this.put_app_toast(
+                                            crate::ui::settings::i18n::tr(
+                                                "The thread or your permissions changed. Open the menu again.",
+                                                "Ветка или ваши права изменились. Откройте меню ещё раз.",
+                                            )
+                                            .to_owned(),
+                                            false,
+                                            cx,
+                                        );
                                     }
                                 }
                                 Then::Send(request) => {

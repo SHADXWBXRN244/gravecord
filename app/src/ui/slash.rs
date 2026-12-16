@@ -1910,7 +1910,13 @@ impl Root {
         let search = cx.new(|cx| {
             let mut editor = Editor::new(editor_style(), cx);
             editor.set_scrolling_single_line();
-            editor.set_placeholder("Search Apps & Commands".to_owned());
+            editor.set_placeholder(
+                crate::ui::settings::i18n::tr(
+                    "Search Apps & Commands",
+                    "Поиск приложений и команд",
+                )
+                .to_owned(),
+            );
             editor
         });
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
