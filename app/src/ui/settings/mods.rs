@@ -615,7 +615,7 @@ impl Root {
                 div(),
             ));
         }
-        vec![
+        let mut sections = vec![
             heading(if ru { "Плагины" } else { "Plugins" }),
             div()
                 .flex()
@@ -623,8 +623,35 @@ impl Root {
                 .gap(px(24.))
                 .children(overview)
                 .into_any_element(),
-            divider(),
-            heading(if ru { "Обновления" } else { "Updates" }),
+        ];
+        if self.clips_listed() {
+            let decoupled = render::plain_switch_with(
+                "mods-clips-decoupled".into(),
+                self.clips_decoupled_enabled(),
+                false,
+                |this, on, cx| this.set_clips_decoupled_enabled(on, cx),
+                cx,
+            )
+            .into_any_element();
+            sections.push(divider());
+            sections.push(heading(if ru { "Клипы" } else { "Clips" }));
+            sections.push(row(
+                if ru {
+                    "Записывать клипы без стрима"
+                } else {
+                    "Record clips without streaming"
+                },
+                if ru {
+                    "Держать кольцевой буфер клипов всегда при обнаружении игры. Если выключено — клипы пишутся только во время стрима."
+                } else {
+                    "Keep a rolling clip buffer whenever a game is detected. Off records clips only while you are streaming."
+                },
+                decoupled,
+            ));
+        }
+        sections.push(divider());
+        sections.push(heading(if ru { "Обновления" } else { "Updates" }));
+        sections.push(
             subtle(if ru {
                 "Плагины встроены в приложение нативно и не используют веб-патчи, поэтому обновления Discord не ломают их, а обновляются они вместе с самим приложением."
             } else {
@@ -632,8 +659,10 @@ impl Root {
                  them, and they update with the app itself. There is no separate plugin updater."
             })
             .into_any_element(),
-            divider(),
-            heading(if ru { "Сообщество" } else { "Community" }),
+        );
+        sections.push(divider());
+        sections.push(heading(if ru { "Сообщество" } else { "Community" }));
+        sections.push(
             div()
                 .flex()
                 .flex_col()
@@ -679,7 +708,8 @@ impl Root {
                     })),
                 ))
                 .into_any_element(),
-        ]
+        );
+        sections
     }
 
     /// Resets the Plugins list back to the top when opening or re-clicking the Plugins page.
@@ -715,7 +745,13 @@ impl Root {
         let query = self.plugin_query(cx);
         let tag_query = self.plugin_tag_query(cx);
         let mods = &mut self.settings_extra.mods;
-        let next_shown = filter_plugins(&state, &query, mods.status, &mods.selected_tags, is_plugin_new);
+        let next_shown = filter_plugins(
+            &state,
+            &query,
+            mods.status,
+            &mods.selected_tags,
+            is_plugin_new,
+        );
         let tags_had_chips = !mods.cached_tags.is_empty();
         let tags_have_chips = !mods.selected_tags.is_empty();
         let filter_changed = mods.list.is_none()
@@ -730,7 +766,10 @@ impl Root {
                 .zip(&next_shown)
                 .any(|(a, b)| a.id != b.id);
         if list_changed {
-            let prev_top = mods.list.as_ref().map(|existing| existing.logical_scroll_top());
+            let prev_top = mods
+                .list
+                .as_ref()
+                .map(|existing| existing.logical_scroll_top());
             mods.cached_shown = next_shown;
             mods.cached_query = query;
             mods.cached_status = mods.status;
@@ -744,9 +783,7 @@ impl Root {
             } else {
                 list = list.with_uniform_item_height(px(CARD_HEIGHT_HINT));
             }
-            if !filter_changed
-                && let Some(prev) = prev_top
-            {
+            if !filter_changed && let Some(prev) = prev_top {
                 list.scroll_to(ListOffset {
                     item_ix: prev.item_ix.min(count.saturating_sub(1)),
                     offset_in_item: prev.offset_in_item,
@@ -1354,20 +1391,22 @@ impl Root {
                 inset: false,
             }])
             .child(body)
-            .on_mouse_down_out(cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
-                if this.settings_extra.mods.open_filter != Some(kind) {
-                    return;
-                }
-                let in_trigger = this
-                    .tip_anchors
-                    .borrow()
-                    .get(anchor_key)
-                    .is_some_and(|bounds| bounds.contains(&event.position));
-                if !in_trigger {
-                    this.settings_extra.mods.open_filter = None;
-                    cx.notify();
-                }
-            }));
+            .on_mouse_down_out(
+                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                    if this.settings_extra.mods.open_filter != Some(kind) {
+                        return;
+                    }
+                    let in_trigger = this
+                        .tip_anchors
+                        .borrow()
+                        .get(anchor_key)
+                        .is_some_and(|bounds| bounds.contains(&event.position));
+                    if !in_trigger {
+                        this.settings_extra.mods.open_filter = None;
+                        cx.notify();
+                    }
+                }),
+            );
         Some(
             gpui::deferred(
                 gpui::anchored()
@@ -2834,7 +2873,10 @@ mod tests {
         state.set_enabled("MessageClickActions", false);
 
         let favs = filter_plugins(&state, "", StatusFilter::Favorites, &[], |_| false);
-        assert_eq!(favs.iter().map(|d| d.id).collect::<Vec<_>>(), vec!["ClearURLs"]);
+        assert_eq!(
+            favs.iter().map(|d| d.id).collect::<Vec<_>>(),
+            vec!["ClearURLs"]
+        );
 
         let enabled = filter_plugins(&state, "", StatusFilter::Enabled, &[], |_| false);
         assert_eq!(enabled[0].id, "ClearURLs");
@@ -2898,8 +2940,11 @@ mod tests {
         assert_eq!(seeded["Alpha"], 1_000_000);
 
         let ids_with_delta = ["Alpha", "Beta", "Gamma", "Delta"];
-        let (updated, second_new) =
-            compute_new_plugins(&ids_with_delta, Some(&seeded), 1_000_000 + NEW_PLUGIN_WINDOW_SECS + 1);
+        let (updated, second_new) = compute_new_plugins(
+            &ids_with_delta,
+            Some(&seeded),
+            1_000_000 + NEW_PLUGIN_WINDOW_SECS + 1,
+        );
         assert_eq!(second_new, HashSet::from(["Delta".to_owned()]));
 
         let (_, expired_new) = compute_new_plugins(
