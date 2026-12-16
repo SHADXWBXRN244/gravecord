@@ -632,6 +632,53 @@ impl Root {
                  them, and they update with the app itself. There is no separate plugin updater."
             })
             .into_any_element(),
+            divider(),
+            heading(if ru { "Сообщество" } else { "Community" }),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(24.))
+                .child(row(
+                    "GitHub",
+                    if ru {
+                        "Исходный код, релизы и баг-трекер Shadowcord (github.com/SHADXWBXRN244/shadowcord)."
+                    } else {
+                        "Shadowcord source code, releases, and issue tracker (github.com/SHADXWBXRN244/shadowcord)."
+                    },
+                    pressable(
+                        "mods-open-github",
+                        if ru { "Открыть GitHub" } else { "Open GitHub" },
+                        ButtonKind::Secondary,
+                    )
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        if crate::storage::is_capture_run() {
+                            tracing::info!("mods page: open github (capture no-op)");
+                        } else {
+                            cx.open_url("https://github.com/SHADXWBXRN244/shadowcord");
+                        }
+                    })),
+                ))
+                .child(row(
+                    if ru { "Группа Clear Core" } else { "Clear Core Group" },
+                    if ru {
+                        "Telegram-канал сообщества Clear Core: новости, обновления и обсуждения (t.me/clear_hub)."
+                    } else {
+                        "Clear Core community Telegram channel: news, updates, and discussions (t.me/clear_hub)."
+                    },
+                    pressable(
+                        "mods-open-telegram-group",
+                        if ru { "Открыть Telegram" } else { "Open Telegram" },
+                        ButtonKind::Secondary,
+                    )
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        if crate::storage::is_capture_run() {
+                            tracing::info!("mods page: open telegram group (capture no-op)");
+                        } else {
+                            cx.open_url("https://t.me/clear_hub");
+                        }
+                    })),
+                ))
+                .into_any_element(),
         ]
     }
 
