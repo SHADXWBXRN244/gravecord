@@ -61,7 +61,7 @@ pub fn qr_logo() -> Arc<Image> {
     ))
 }
 
-fn premultiplied(image: image::RgbaImage) -> Vec<u8> {
+pub fn premultiplied(image: image::RgbaImage) -> Vec<u8> {
     let mut bytes = image.into_raw();
     for pixel in bytes.as_chunks_mut::<4>().0 {
         for channel in 0..3 {

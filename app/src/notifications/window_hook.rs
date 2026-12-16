@@ -34,8 +34,14 @@ struct State {
     icons: Option<WindowIcons>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum IconKey {
+    Set(crate::branding::IconSet),
+    Custom(gpui::ImageId),
+}
+
 struct WindowIcons {
-    set: crate::branding::IconSet,
+    key: IconKey,
     small: HICON,
     large: HICON,
 }
@@ -48,7 +54,12 @@ impl Drop for WindowIcons {
     }
 }
 
-pub(super) fn refresh_icons(window: &gpui::Window) {
+fn apply_icons(
+    window: &gpui::Window,
+    key: IconKey,
+    small_pixels: impl FnOnce() -> Option<Vec<u8>>,
+    large_pixels: impl FnOnce() -> Option<Vec<u8>>,
+) {
     let Some(hwnd) = hwnd(window) else {
         return;
     };
@@ -58,21 +69,20 @@ pub(super) fn refresh_icons(window: &gpui::Window) {
     {
         return;
     }
-    let set = crate::branding::selected();
     if unsafe { &*(pointer as *const State) }
         .icons
         .as_ref()
-        .is_some_and(|icons| icons.set == set)
+        .is_some_and(|icons| icons.key == key)
     {
         return;
     }
     let Some(small) =
-        crate::branding::app_pixels(set, 16).and_then(|p| super::native_icon::create(16, &p).ok())
+        small_pixels().and_then(|p| super::native_icon::create(16, &p).ok())
     else {
         return;
     };
     let Some(large) =
-        crate::branding::app_pixels(set, 32).and_then(|p| super::native_icon::create(32, &p).ok())
+        large_pixels().and_then(|p| super::native_icon::create(32, &p).ok())
     else {
         unsafe {
             let _ = DestroyIcon(small);
@@ -93,8 +103,32 @@ pub(super) fn refresh_icons(window: &gpui::Window) {
             Some(WPARAM(1)),
             Some(LPARAM(large.0 as isize)),
         );
-        (*(pointer as *mut State)).icons = Some(WindowIcons { set, small, large });
+        (*(pointer as *mut State)).icons = Some(WindowIcons { key, small, large });
     }
+}
+
+pub(super) fn refresh_icons(window: &gpui::Window) {
+    let set = crate::branding::selected();
+    apply_icons(
+        window,
+        IconKey::Set(set),
+        || crate::branding::app_pixels(set, 16),
+        || crate::branding::app_pixels(set, 32),
+    );
+}
+
+pub(super) fn refresh_custom_icons(
+    window: &gpui::Window,
+    image_id: gpui::ImageId,
+    small: &[u8],
+    large: &[u8],
+) {
+    apply_icons(
+        window,
+        IconKey::Custom(image_id),
+        || Some(small.to_vec()),
+        || Some(large.to_vec()),
+    );
 }
 fn message() -> u32 {
     static MESSAGE: OnceLock<u32> = OnceLock::new();

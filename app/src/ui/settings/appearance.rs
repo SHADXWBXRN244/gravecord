@@ -272,9 +272,10 @@ impl Root {
                 .items_center()
                 .gap(px(12.))
                 .cursor_pointer()
-                .on_click(cx.listener(move |_, _, window, cx| {
+                .on_click(cx.listener(move |this, _, window, cx| {
                     branding::select(set);
-                    crate::notifications::refresh_window_icons(window);
+                    this.applied_taskbar_icon = None;
+                    this.sync_taskbar_app_icon(window);
                     cx.notify();
                 }))
                 .child(img(branding::preview(set)).size(px(32.)))
@@ -575,7 +576,7 @@ impl Root {
             .child(
                 div()
                     .id("icon-preview-click")
-                    .on_click(cx.listener(|this, _, _, cx| {
+                    .on_click(cx.listener(|this, _, window, cx| {
                         if app_icon_preview_index().is_some() {
                             clear_app_icon_preview();
                         } else {
@@ -584,6 +585,7 @@ impl Root {
                                 this.request_image(app_icon_key(index), app_icon_url(index));
                             }
                         }
+                        this.sync_taskbar_app_icon(window);
                         cx.notify();
                     }))
                     .child(button(
@@ -626,9 +628,48 @@ impl Root {
         }
     }
 
-    fn choose_app_icon(&mut self, index: usize, cx: &mut Context<Self>) {
+    #[cfg(windows)]
+    fn custom_icon_pixels(image: &Image) -> Option<(Vec<u8>, Vec<u8>)> {
+        let decoded = image::load_from_memory(image.bytes()).ok()?.into_rgba8();
+        let small =
+            image::imageops::resize(&decoded, 16, 16, image::imageops::FilterType::Lanczos3);
+        let large =
+            image::imageops::resize(&decoded, 32, 32, image::imageops::FilterType::Lanczos3);
+        Some((
+            crate::branding::premultiplied(small),
+            crate::branding::premultiplied(large),
+        ))
+    }
+
+    /// Applies the active desktop/app icon (or falls back to the selected branding set) to the Windows taskbar/window.
+    pub(in crate::ui) fn sync_taskbar_app_icon(&mut self, window: &Window) {
+        if crate::storage::is_capture_run() {
+            return;
+        }
+        let set = crate::branding::selected();
+        let index = self.app_icon_selected();
+        let custom = (index != 0)
+            .then(|| self.images.get(&app_icon_key(index)).cloned())
+            .flatten();
+        let target = (set, custom.as_ref().map(|image| image.id));
+        if self.applied_taskbar_icon == Some(target) {
+            return;
+        }
+        self.applied_taskbar_icon = Some(target);
+        #[cfg(windows)]
+        if let Some(image) = custom
+            && let Some((small, large)) = Self::custom_icon_pixels(&image)
+        {
+            crate::notifications::refresh_window_icons_custom(window, image.id, &small, &large);
+            return;
+        }
+        crate::notifications::refresh_window_icons(window);
+    }
+
+    fn choose_app_icon(&mut self, index: usize, window: &Window, cx: &mut Context<Self>) {
         let state = crate::storage::get(APP_ICON_STORE).unwrap_or(serde_json::Value::Null);
         crate::storage::set(APP_ICON_STORE, app_icon_updated(state, index));
+        self.sync_taskbar_app_icon(window);
         cx.notify();
     }
 
@@ -652,13 +693,14 @@ impl Root {
                     .size(px(48.))
                     .rounded(px(8.))
                     .when(enabled || previewing, |this| {
-                        this.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| {
+                        this.cursor_pointer().on_click(cx.listener(move |this, _, window, cx| {
                             if enabled {
-                                this.choose_app_icon(index, cx);
+                                this.choose_app_icon(index, window, cx);
                             } else {
                                 APP_ICON_PREVIEW
                                     .store(index + 1, std::sync::atomic::Ordering::Relaxed);
                                 this.request_image(app_icon_key(index), app_icon_url(index));
+                                this.sync_taskbar_app_icon(window);
                                 cx.notify();
                             }
                         }))

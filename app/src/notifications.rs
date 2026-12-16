@@ -107,6 +107,21 @@ pub fn refresh_window_icons(window: &gpui::Window) {
     let _ = window;
 }
 
+pub fn refresh_window_icons_custom(
+    window: &gpui::Window,
+    image_id: gpui::ImageId,
+    small: &[u8],
+    large: &[u8],
+) {
+    if storage::is_capture_run() {
+        return;
+    }
+    #[cfg(windows)]
+    window_hook::refresh_custom_icons(window, image_id, small, large);
+    #[cfg(not(windows))]
+    let _ = (window, image_id, small, large);
+}
+
 pub fn restore_window(window: &gpui::Window) {
     if storage::is_capture_run() {
         return;

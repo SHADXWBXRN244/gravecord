@@ -2046,6 +2046,7 @@ pub struct Root {
     channel_tabs: desktop_tabs::ChannelTabsState,
     pub(in crate::ui) confirm_nightly_switch: bool,
     pub(in crate::ui) nightly_guide_open: bool,
+    pub(in crate::ui) applied_taskbar_icon: Option<(crate::branding::IconSet, Option<gpui::ImageId>)>,
     /// Module 698405 (`LurkerJoinPopout`): join-server CTA popout for lurked guilds.
     lurker_popout: Option<blocked::LurkerPopout>,
     /// Code blocks whose copy button was pressed (`code_copy`).
@@ -2769,6 +2770,7 @@ impl Root {
                 && !crate::storage::get("shadowcordNightlyGuideSeen")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false),
+            applied_taskbar_icon: None,
             lurker_popout: None,
             copied_code: HashSet::new(),
             bms_requested: HashSet::new(),
@@ -19236,6 +19238,7 @@ impl Render for Root {
         self.mute_channel_mentions_sync();
         self.streamer_apply(window);
         self.sync_window_title(window);
+        self.sync_taskbar_app_icon(window);
         motion::begin_view(cx.entity_id());
         motion::side_panel::sync_context((self.guild, self.channel));
         smooth_scroll::begin_frame();
