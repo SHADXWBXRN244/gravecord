@@ -356,6 +356,8 @@ impl Root {
                         div()
                             .flex()
                             .flex_col()
+                            .flex_1()
+                            .min_w(px(0.))
                             .gap(px(2.))
                             .child(label(name))
                             .child(subtle(about)),
