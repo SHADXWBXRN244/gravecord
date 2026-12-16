@@ -22,8 +22,10 @@ pub(crate) fn issues_url() -> String {
     format!("{}/issues/new", updater::repository().trim_end_matches('/'))
 }
 
-/// Where testers can send bug reports and logs in Telegram.
-pub(crate) const TELEGRAM_URL: &str = "https://t.me/clear_hub";
+/// Where testers can contact the maintainer with bug reports and logs in Telegram.
+pub(crate) const TELEGRAM_URL: &str = "https://t.me/shadxwbxrn244";
+/// Maintainer's Discord username for bug reports and logs.
+pub(crate) const DISCORD_HANDLE: &str = "shadxwbxrn244";
 
 fn heading(text: &'static str) -> AnyElement {
     div()
@@ -444,13 +446,14 @@ impl Root {
             .gap(px(8.))
             .child(label(tr("Something went wrong?", "Что-то пошло не так?")))
             .child(subtle(if is_ru() {
-                "Откройте тикет на GitHub Issues (достаточно бесплатного аккаунта) и приложите файлы ниже, либо отправьте их в наш Telegram-канал (t.me/clear_hub). Опишите, что вы делали и что произошло; скриншот или видео тоже помогут. В логах нет паролей или токенов."
+                "Откройте тикет на GitHub Issues (достаточно бесплатного аккаунта) и приложите файлы ниже, либо отправьте их в Telegram (t.me/shadxwbxrn244) или в Discord (shadxwbxrn244). Опишите, что вы делали и что произошло; скриншот или видео тоже помогут. В логах нет паролей или токенов."
             } else {
-                "Open an issue on GitHub Issues (a free GitHub account is enough) and attach the files below, or send them to our Telegram channel (t.me/clear_hub). Say what you did and what happened; a screenshot or video helps too. The logs say what the app did; they hold no password or token."
+                "Open an issue on GitHub Issues (a free GitHub account is enough) and attach the files below, or send them on Telegram (t.me/shadxwbxrn244) or Discord (shadxwbxrn244). Say what you did and what happened; a screenshot or video helps too. The logs say what the app did; they hold no password or token."
             }))
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .gap(px(8.))
                     .pt(px(4.))
                     .child(
@@ -481,6 +484,27 @@ impl Root {
                                     cx.open_url(TELEGRAM_URL);
                                 }
                             })),
+                    )
+                    .child(
+                        pressable(
+                            "report-copy-discord",
+                            tr("Copy Discord", "Копировать Discord"),
+                            ButtonKind::Secondary,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(
+                                DISCORD_HANDLE.to_owned(),
+                            ));
+                            this.put_app_toast(
+                                tr(
+                                    "Copied Discord: shadxwbxrn244",
+                                    "Discord скопирован: shadxwbxrn244",
+                                )
+                                .to_owned(),
+                                true,
+                                cx,
+                            );
+                        })),
                     ),
             )
             .into_any_element();
@@ -602,8 +626,8 @@ impl Root {
                         "Перейти на канал Nightly?",
                     )))
                     .child(subtle(tr(
-                        "Nightly releases are built directly from the latest code and may contain unfinished features or new bugs. If anything breaks, please attach logs from Settings → Report a Bug (GitHub Issues or Telegram t.me/clear_hub).",
-                        "Ночные сборки (Nightly) выходят прямо из свежего кода и могут содержать нестабильные изменения или новые ошибки. Если что-то пойдёт не так, приложите логи из раздела «Настройки → Сообщить об ошибке» (GitHub Issues или Telegram t.me/clear_hub).",
+                        "Nightly releases are built directly from the latest code and may contain unfinished features or new bugs. If anything breaks, please attach logs from Settings → Report a Bug (GitHub Issues, Telegram t.me/shadxwbxrn244, or Discord shadxwbxrn244).",
+                        "Ночные сборки (Nightly) выходят прямо из свежего кода и могут содержать нестабильные изменения или новые ошибки. Если что-то пойдёт не так, приложите логи из раздела «Настройки → Сообщить об ошибке» (GitHub Issues, Telegram t.me/shadxwbxrn244 или Discord shadxwbxrn244).",
                     ))),
             )
             .child(
@@ -698,8 +722,8 @@ impl Root {
                         "Где найти логи: откройте «Настройки → Сообщить об ошибке». Там есть кнопки для открытия папок с логами приложения, сбоев (panic.log) и голоса, а также копирования путей.",
                     )))
                     .child(subtle(tr(
-                        "How to send: attach the log files in GitHub Issues or send them to our Telegram channel (t.me/clear_hub). No passwords or tokens are logged.",
-                        "Как отправить: приложите файлы логов в GitHub Issues или отправьте их в наш Telegram-канал (t.me/clear_hub). Пароли и токены в логи не попадают.",
+                        "How to send: attach the log files in GitHub Issues or send them to Telegram (t.me/shadxwbxrn244) or Discord (shadxwbxrn244). No passwords or tokens are logged.",
+                        "Как отправить: приложите файлы логов в GitHub Issues или отправьте в Telegram (t.me/shadxwbxrn244) или Discord (shadxwbxrn244). Пароли и токены в логи не попадают.",
                     ))),
             )
             .child(
