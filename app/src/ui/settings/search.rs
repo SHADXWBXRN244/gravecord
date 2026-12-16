@@ -57,6 +57,34 @@ const ACCOUNT_TITLES: &[&str] = &[
     "Close your account",
 ];
 
+/// The Clips page is drawn by hand, so its titles are listed here (`clips_page`).
+const CLIPS_TITLES: &[&str] = &[
+    "Clipping",
+    "Enable Clipping",
+    "Clipping Keybind",
+    "Record clips without streaming",
+    "Записывать клипы без стрима",
+    "Auto Clipping",
+    "Capture Settings",
+    "Clip Length",
+    "Clip Frame Rate",
+    "Clip Resolution",
+    "Clip Quality",
+    "Enable Reminders",
+    "Storage",
+    "Storage Location",
+    "Клипы",
+    "Запись клипов",
+    "Горячая клавиша клипов",
+    "Автоклипы",
+    "Настройки захвата",
+    "Длительность клипа",
+    "Частота кадров клипа",
+    "Разрешение клипа",
+    "Качество клипа",
+    "Хранилище",
+];
+
 fn terms_of(key: &str) -> &'static [&'static str] {
     TERMS
         .iter()
@@ -155,6 +183,9 @@ pub(super) fn page_matches(page: Page, label: &str, query: &str) -> bool {
     }
     if page == Page::ReportBug {
         return matches_any(query, &["Report a Bug", "Сообщить об ошибке", "Баг"]);
+    }
+    if page == Page::Clips {
+        return matches_any(query, CLIPS_TITLES);
     }
     pages::nodes(page)
         .iter()
@@ -266,5 +297,20 @@ mod tests {
         assert!(page_matches(Page::Plugins, "Plugins", &normalize("плаг")));
         assert!(page_matches(Page::Updates, "Updates", &normalize("обнов")));
         assert!(page_matches(Page::Backup, "Backup & Restore", &normalize("бэкап")));
+    }
+
+    #[test]
+    fn record_clips_without_streaming_finds_clips_page() {
+        assert!(page_matches(
+            Page::Clips,
+            "Clips",
+            "record clips without streaming"
+        ));
+        assert!(page_matches(Page::Clips, "Clips", "without streaming"));
+        assert!(!page_matches(
+            Page::Mods,
+            "Shadowcord",
+            "record clips without streaming"
+        ));
     }
 }

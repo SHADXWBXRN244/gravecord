@@ -624,31 +624,6 @@ impl Root {
                 .children(overview)
                 .into_any_element(),
         ];
-        if self.clips_listed() {
-            let decoupled = render::plain_switch_with(
-                "mods-clips-decoupled".into(),
-                self.clips_decoupled_enabled(),
-                false,
-                |this, on, cx| this.set_clips_decoupled_enabled(on, cx),
-                cx,
-            )
-            .into_any_element();
-            sections.push(divider());
-            sections.push(heading(if ru { "Клипы" } else { "Clips" }));
-            sections.push(row(
-                if ru {
-                    "Записывать клипы без стрима"
-                } else {
-                    "Record clips without streaming"
-                },
-                if ru {
-                    "Держать кольцевой буфер клипов всегда при обнаружении игры. Если выключено — клипы пишутся только во время стрима."
-                } else {
-                    "Keep a rolling clip buffer whenever a game is detected. Off records clips only while you are streaming."
-                },
-                decoupled,
-            ));
-        }
         sections.push(divider());
         sections.push(heading(if ru { "Обновления" } else { "Updates" }));
         sections.push(
