@@ -641,8 +641,36 @@ impl Root {
         ))
     }
 
+    fn target_taskbar_app_icon(&self) -> (crate::branding::IconSet, Option<gpui::ImageId>) {
+        let set = crate::branding::selected();
+        let index = self.app_icon_selected();
+        let custom = (index != 0)
+            .then(|| self.images.get(&app_icon_key(index)).map(|image| image.id))
+            .flatten();
+        (set, custom)
+    }
+
+    /// Defers taskbar icon sync out of render so `SendMessageW(WM_SETICON)` never runs during GPUI layout/paint.
+    pub(in crate::ui) fn schedule_taskbar_app_icon_sync(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if crate::storage::is_capture_run() || self.taskbar_icon_sync_pending {
+            return;
+        }
+        if self.applied_taskbar_icon == Some(self.target_taskbar_app_icon()) {
+            return;
+        }
+        self.taskbar_icon_sync_pending = true;
+        cx.defer_in(window, |this, window, _| {
+            this.sync_taskbar_app_icon(window);
+        });
+    }
+
     /// Applies the active desktop/app icon (or falls back to the selected branding set) to the Windows taskbar/window.
     pub(in crate::ui) fn sync_taskbar_app_icon(&mut self, window: &Window) {
+        self.taskbar_icon_sync_pending = false;
         if crate::storage::is_capture_run() {
             return;
         }
