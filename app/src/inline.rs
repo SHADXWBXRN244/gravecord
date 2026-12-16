@@ -1702,6 +1702,9 @@ type PieceClickAt = Rc<dyn Fn(usize, Bounds<Pixels>, &mut Window, &mut App)>;
 /// Called when the pointer moves onto another piece (with where it is drawn) or leaves them all.
 type PieceHover = Rc<dyn Fn(Option<(usize, Bounds<Pixels>)>, &mut Window, &mut App)>;
 
+/// What `PieceHover` was last told: the piece and the fragment of it, or that the pointer is on none.
+type Reported = Option<(usize, usize)>;
+
 pub struct Inline {
     pieces: Rc<Vec<Piece>>,
     line_height: Pixels,
@@ -1867,7 +1870,8 @@ impl Inline {
         self
     }
 
-    /// Reports the piece under the pointer when it changes, with its bounds (for tooltips on pieces).
+    /// Reports the piece under the pointer when it changes, with its bounds (for tooltips on pieces), and again on
+    /// the first move after a repaint.
     pub fn on_piece_hover(
         mut self,
         handler: impl Fn(Option<(usize, Bounds<Pixels>)>, &mut Window, &mut App) + 'static,
@@ -2040,7 +2044,9 @@ impl Inline {
         if let Some(handler) = self.on_piece_hover.clone() {
             let laid = self.laid.clone();
             let line_height = self.line_height;
-            let last: Rc<RefCell<Option<(usize, usize)>>> = Rc::default();
+            // Painting starts over without knowing what the last report was, so the first move after it always
+            // reports: a pointer that leaves right after a repaint is still seen leaving.
+            let last: Cell<Option<Reported>> = Cell::default();
             let hitbox = hitbox.clone();
             window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                 if phase != DispatchPhase::Bubble {
@@ -2053,10 +2059,9 @@ impl Inline {
                     None
                 };
                 let now = over.map(|(piece, fragment, _)| (piece, fragment));
-                if *last.borrow() == now {
+                if last.replace(Some(now)) == Some(now) {
                     return;
                 }
-                *last.borrow_mut() = now;
                 handler(
                     over.map(|(piece, _, rect)| {
                         (piece, Bounds::new(bounds.origin + rect.origin, rect.size))
