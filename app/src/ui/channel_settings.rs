@@ -312,6 +312,7 @@ impl Root {
         };
         let name = cx.new(|cx| {
             let mut editor = Editor::new(super::editor_style(), cx);
+            editor.set_scrolling_single_line();
             editor.set_text(&saved.name);
             editor
         });
@@ -726,6 +727,7 @@ impl Root {
                         div()
                             .flex_1()
                             .min_w(px(0.))
+                            .overflow_hidden()
                             .pl(px(12.))
                             .child(open.name.clone()),
                     )
@@ -780,7 +782,7 @@ impl Root {
                             }
                         }))
                         .relative()
-                        .h(px(202.))
+                        .min_h(px(202.))
                         .rounded_b(px(8.))
                         .border_1()
                         .border_color(color("--border-subtle"))
@@ -790,6 +792,7 @@ impl Root {
                                 .pl(px(15.))
                                 .pr(px(12.))
                                 .pt(px(17.))
+                                .pb(px(26.))
                                 .child(open.topic.clone()),
                         )
                         .child(

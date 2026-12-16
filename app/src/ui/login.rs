@@ -364,6 +364,7 @@ impl LoginView {
         let field = |cx: &mut Context<Self>, masked: bool| {
             let editor = cx.new(|cx| {
                 let mut editor = Editor::new(editor_style(), cx);
+                editor.set_scrolling_single_line();
                 editor.set_keeps_text(true);
                 editor.set_masked(masked);
                 // Paste and Backspace/Delete must also notify the view so the MFA Confirm button and phone-code chip
@@ -390,6 +391,7 @@ impl LoginView {
             style.size = 13.;
             style.line_height = 18.;
             let mut editor = Editor::new(style, cx);
+            editor.set_scrolling_single_line();
             editor.set_keeps_text(true);
             editor.set_reports_all_edits(true);
             editor.set_placeholder(dc_intl::t("hGOODh").to_owned());
@@ -1714,7 +1716,13 @@ impl LoginView {
             .flex()
             .items_center()
             .px(px(pad))
-            .child(div().flex_1().min_w(px(0.)).child(editor.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .overflow_hidden()
+                    .child(editor.clone()),
+            )
     }
 
     /// The email (or phone) and password fields with their labels and errors, as the page and the Add Account dialog
@@ -1848,6 +1856,7 @@ impl LoginView {
                             div()
                                 .flex_1()
                                 .min_w(px(0.))
+                                .overflow_hidden()
                                 .child(self.country_query.clone()),
                         ),
                 )
@@ -1906,6 +1915,7 @@ impl LoginView {
                         div()
                             .flex_1()
                             .min_w(px(0.))
+                            .overflow_hidden()
                             .px(px(if show_country { 6. } else { 0. }))
                             .child(self.email.clone()),
                     ),
