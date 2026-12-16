@@ -2114,6 +2114,7 @@ impl Root {
     ) -> Self {
         // `beforeunload` (module 84046): quitting saves the open channel's text at once.
         cx.on_app_quit(|this, cx| {
+            this.clips_end_session();
             this.flush_draft(cx);
             this.flush_audio_sync();
             crate::storage::flush();
@@ -2128,6 +2129,7 @@ impl Root {
         })
         .detach();
         cx.on_release(|this, cx| {
+            this.clips_end_session();
             this.flush_draft(cx);
             this.flush_audio_sync();
             this.release_nameplates(cx);

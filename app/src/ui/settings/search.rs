@@ -64,6 +64,8 @@ const CLIPS_TITLES: &[&str] = &[
     "Clipping Keybind",
     "Record clips without streaming",
     "Записывать клипы без стрима",
+    "Record my microphone",
+    "Записывать мой микрофон",
     "Auto Clipping",
     "Capture Settings",
     "Clip Length",
@@ -311,6 +313,17 @@ mod tests {
             Page::Mods,
             "Shadowcord",
             "record clips without streaming"
+        ));
+    }
+
+    #[test]
+    fn record_my_microphone_finds_clips_page() {
+        assert!(page_matches(Page::Clips, "Clips", "record my microphone"));
+        assert!(page_matches(Page::Clips, "Clips", "microphone"));
+        assert!(!page_matches(
+            Page::Mods,
+            "Shadowcord",
+            "record my microphone"
         ));
     }
 }
