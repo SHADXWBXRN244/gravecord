@@ -148,10 +148,31 @@ pub(super) fn plus_label_in(state: &State, recording: bool) -> Option<&'static s
         return None;
     }
     Some(if recording {
-        "Stop Recording"
+        crate::ui::settings::i18n::tr("Stop Recording", "Остановить запись")
     } else {
-        "Start Recording"
+        crate::ui::settings::i18n::tr("Start Recording", "Начать запись")
     })
+}
+
+fn translate_screen_error(err: &str) -> &str {
+    match err {
+        "The graphics driver could not start screen capture" => crate::ui::settings::i18n::tr(
+            err,
+            "Графическому драйверу не удалось запустить захват экрана",
+        ),
+        "The shared window or display was closed" => crate::ui::settings::i18n::tr(
+            err,
+            "Выбранное окно или экран были закрыты",
+        ),
+        "Screen capture ended while the shared source still exists" => crate::ui::settings::i18n::tr(
+            err,
+            "Захват экрана завершился, хотя источник ещё открыт",
+        ),
+        "Screen capture cancelled" => {
+            crate::ui::settings::i18n::tr(err, "Захват экрана отменён")
+        }
+        _ => err,
+    }
 }
 
 impl Root {
@@ -233,9 +254,20 @@ impl Root {
             }
         });
         if let Some(rec) = finished {
+            let attached = crate::ui::settings::i18n::tr(
+                "Screen recording attached to composer.",
+                "Запись экрана прикреплена к сообщению.",
+            );
             let toast = rec.worker.error().map_or_else(
-                || "Screen recording attached to composer.".to_owned(),
-                |err| format!("{err}; screen recording attached to composer."),
+                || attached.to_owned(),
+                |err| {
+                    let err = translate_screen_error(&err);
+                    if crate::ui::settings::i18n::is_ru() {
+                        format!("{err}; запись экрана прикреплена к сообщению.")
+                    } else {
+                        format!("{err}; screen recording attached to composer.")
+                    }
+                },
             );
             self.screen_recorder_finish(rec, &toast, cx);
             return false;
@@ -255,7 +287,14 @@ impl Root {
         crate::plugins::note(ID);
         let active = RECORDER.with(|r| r.borrow_mut().active.take());
         if let Some(rec) = active {
-            self.screen_recorder_finish(rec, "Screen recording attached to composer.", cx);
+            self.screen_recorder_finish(
+                rec,
+                crate::ui::settings::i18n::tr(
+                    "Screen recording attached to composer.",
+                    "Запись экрана прикреплена к сообщению.",
+                ),
+                cx,
+            );
             return;
         }
 
@@ -317,7 +356,13 @@ impl Root {
         else {
             RECORDER.with(|r| {
                 if let Some(picker) = r.borrow_mut().picker.as_mut() {
-                    picker.error = Some("This source cannot be recorded.".to_owned());
+                    picker.error = Some(
+                        crate::ui::settings::i18n::tr(
+                            "This source cannot be recorded.",
+                            "Этот источник невозможно записать.",
+                        )
+                        .to_owned(),
+                    );
                 }
             });
             cx.notify();
@@ -363,7 +408,12 @@ impl Root {
                                 true
                             }
                             Some(Err(err)) => {
-                                picker.error = Some(format!("Could not start recording: {err}"));
+                                let err = translate_screen_error(&err);
+                                picker.error = Some(if crate::ui::settings::i18n::is_ru() {
+                                    format!("Не удалось начать запись: {err}")
+                                } else {
+                                    format!("Could not start recording: {err}")
+                                });
                                 false
                             }
                             None => false,
@@ -371,7 +421,11 @@ impl Root {
                     });
                     if started {
                         root.put_app_toast(
-                            "Recording started. Use + → Stop Recording when finished.".to_owned(),
+                            crate::ui::settings::i18n::tr(
+                                "Recording started. Use + → Stop Recording when finished.",
+                                "Запись началась. Нажмите + → «Остановить запись», когда закончите.",
+                            )
+                            .to_owned(),
                             true,
                             cx,
                         );
@@ -434,21 +488,30 @@ impl Root {
                 div()
                     .text_size(px(14.))
                     .text_color(color("--text-muted"))
-                    .child("Starting recording…"),
+                    .child(crate::ui::settings::i18n::tr(
+                        "Starting recording…",
+                        "Запуск записи…",
+                    )),
             );
         } else if loading {
             list = list.child(
                 div()
                     .text_size(px(14.))
                     .text_color(color("--text-muted"))
-                    .child("Finding screens and windows..."),
+                    .child(crate::ui::settings::i18n::tr(
+                        "Finding screens and windows...",
+                        "Поиск экранов и окон…",
+                    )),
             );
         } else if sources.is_empty() {
             list = list.child(
                 div()
                     .text_size(px(14.))
                     .text_color(color("--text-muted"))
-                    .child("No capture sources available."),
+                    .child(crate::ui::settings::i18n::tr(
+                        "No capture sources available.",
+                        "Нет доступных источников захвата.",
+                    )),
             );
         } else {
             for (idx, source) in sources.into_iter().enumerate() {
@@ -497,7 +560,10 @@ impl Root {
                                 .text_size(px(14.))
                                 .font_weight(FontWeight(500.))
                                 .text_color(color("--text-strong"))
-                                .child("Include system audio"),
+                                .child(crate::ui::settings::i18n::tr(
+                                    "Include system audio",
+                                    "Записывать системный звук",
+                                )),
                         )
                         .child(
                             div()
@@ -508,7 +574,11 @@ impl Root {
                                 } else {
                                     "--text-muted"
                                 }))
-                                .child(if include_audio { "On" } else { "Off" }),
+                                .child(if include_audio {
+                                    crate::ui::settings::i18n::tr("On", "Вкл")
+                                } else {
+                                    crate::ui::settings::i18n::tr("Off", "Выкл")
+                                }),
                         )
                         .on_click(cx.listener(|_, _, _, cx| {
                             RECORDER.with(|r| {
@@ -538,13 +608,16 @@ impl Root {
                 title: "Screen Recording".into(),
                 subtitle: Some(
                     div()
-                        .child("Choose a screen or window to record to MP4.")
+                        .child(crate::ui::settings::i18n::tr(
+                            "Choose a screen or window to record to MP4.",
+                            "Выберите экран или окно для записи в MP4.",
+                        ))
                         .into_any_element(),
                 ),
                 body: Some(content.into_any_element()),
                 buttons: vec![modal::button(
                     "screen-recorder-cancel",
-                    "Cancel",
+                    crate::ui::settings::i18n::tr("Cancel", "Отмена"),
                     modal::Tone::Secondary,
                     |_, _, cx| {
                         RECORDER.with(|r| r.borrow_mut().picker = None);

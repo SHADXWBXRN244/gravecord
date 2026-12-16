@@ -265,6 +265,13 @@ impl OpeningWindow {
 const WINDOW_WAIT_MESSAGE: &str =
     "No picture from the shared window yet. Restore it or select another window to share.";
 
+fn window_wait_message() -> &'static str {
+    super::settings::i18n::tr(
+        WINDOW_WAIT_MESSAGE,
+        "От выбранного окна пока нет изображения. Разверните его или выберите другое окно для трансляции.",
+    )
+}
+
 /// The histories and the warnings they raise.
 #[derive(Default)]
 pub(super) struct AvErrors {
@@ -537,7 +544,7 @@ impl Root {
             if !aria_label.is_empty() {
                 aria_label.push(' ');
             }
-            aria_label.push_str(WINDOW_WAIT_MESSAGE);
+            aria_label.push_str(window_wait_message());
         }
         // Module 93067 (`popout_0_PsGx`): 200px popout 8px below icon with a transparent hover
         // bridge (`top: 20px, pt: 8px`) so pointer transit never flickers, plus `--shadow-high`.
@@ -580,7 +587,7 @@ impl Root {
                         .text_size(px(14.))
                         .line_height(px(18.))
                         .text_color(color("--text-default"))
-                        .when(waiting, |this| this.child(div().child(WINDOW_WAIT_MESSAGE)))
+                        .when(waiting, |this| this.child(div().child(window_wait_message())))
                         .when_some(error, |this, error| {
                             this.child(
                                 div()
