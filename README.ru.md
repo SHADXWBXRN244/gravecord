@@ -6,8 +6,8 @@
 
 # Shadowcord
 
-**Нативный клиент Discord для Windows на Rust (GPUI) без Electron и Chromium.**<br>
-Мгновенный отклик, минимальное потребление оперативной памяти и CPU, встроенный TCP + UDP прокси, 328 нативных плагинов, магазин тем и Questify — всё в одном `.exe`.
+**Лёгкий клиент Discord на Rust (GPUI) для Windows — нативная альтернатива Discord без Electron и Chromium.**<br>
+Discord клиент со встроенным SOCKS5 UDP и HTTP прокси, мгновенным откликом, минимальным потреблением ОЗУ и CPU, 328 нативными плагинами, магазином тем и Questify — всё в одном `.exe`.
 
 <a href="https://github.com/SHADXWBXRN244/shadowcord/releases/latest"><img src="https://img.shields.io/badge/Скачать%20для%20Windows-5865F2?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать Shadowcord для Windows"></a>
 <a href="https://t.me/clear_hub"><img src="https://img.shields.io/badge/Telegram-%40clear__hub-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram @clear_hub"></a>
