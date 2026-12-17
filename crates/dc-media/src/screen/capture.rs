@@ -1304,6 +1304,48 @@ struct Nv12Slot {
 unsafe impl Send for Nv12Slot {}
 unsafe impl Sync for Nv12Slot {}
 
+impl Nv12Slot {
+    /// Lazily creates and caches the `R8_UNORM` (luma) and `R8G8_UNORM` (chroma) render-target views for this NV12 slot.
+    ///
+    /// # Safety
+    /// Caller must hold exclusive write access to `self` on `device`.
+    unsafe fn ensure_rtvs(
+        &mut self,
+        device: &ID3D11Device,
+    ) -> windows::core::Result<(&ID3D11RenderTargetView, &ID3D11RenderTargetView)> {
+        if self.y_rtv.is_none() || self.uv_rtv.is_none() {
+            let y_desc = D3D11_RENDER_TARGET_VIEW_DESC {
+                Format: DXGI_FORMAT_R8_UNORM,
+                ViewDimension: D3D11_RTV_DIMENSION_TEXTURE2D,
+                Anonymous: D3D11_RENDER_TARGET_VIEW_DESC_0 {
+                    Texture2D: D3D11_TEX2D_RTV { MipSlice: 0 },
+                },
+            };
+            let uv_desc = D3D11_RENDER_TARGET_VIEW_DESC {
+                Format: DXGI_FORMAT_R8G8_UNORM,
+                ViewDimension: D3D11_RTV_DIMENSION_TEXTURE2D,
+                Anonymous: D3D11_RENDER_TARGET_VIEW_DESC_0 {
+                    Texture2D: D3D11_TEX2D_RTV { MipSlice: 0 },
+                },
+            };
+            let mut y_rtv = None;
+            let mut uv_rtv = None;
+            // SAFETY: `self.texture` is a valid `DXGI_FORMAT_NV12` texture with `D3D11_BIND_RENDER_TARGET` on `device`.
+            unsafe {
+                device.CreateRenderTargetView(&self.texture, Some(&y_desc), Some(&mut y_rtv))?;
+                device.CreateRenderTargetView(&self.texture, Some(&uv_desc), Some(&mut uv_rtv))?;
+                self.y_rtv = Some(y_rtv.ok_or_else(e_fail)?);
+                self.uv_rtv = Some(uv_rtv.ok_or_else(e_fail)?);
+                self.idle_refcount = com_refcount(&self.texture);
+            }
+        }
+        let (Some(y_rtv), Some(uv_rtv)) = (&self.y_rtv, &self.uv_rtv) else {
+            return Err(e_fail());
+        };
+        Ok((y_rtv, uv_rtv))
+    }
+}
+
 /// Lease on one pooled GPU-resident `DXGI_FORMAT_NV12` texture slot.
 pub(crate) struct GpuFrame {
     slot: Arc<Nv12Slot>,
@@ -1757,6 +1799,70 @@ struct Nv12Params {
     _pad: [f32; 3],
 }
 
+/// Explicitly fills pillarbox/letterbox bars outside `lb` with studio black (`Y=16, Cb=128, Cr=128`) via
+/// `ID3D11DeviceContext1::ClearView` because AMD D3D11 drivers ignore `YCbCr = true` in
+/// `VideoProcessorSetOutputBackgroundColor` and convert it as RGBA into greenish bars.
+///
+/// # Safety
+/// Caller must hold exclusive write access to `slot` on `device` / `ctx1`.
+unsafe fn clear_nv12_letterbox_bars(
+    device: &ID3D11Device,
+    ctx1: &ID3D11DeviceContext1,
+    slot: &mut Nv12Slot,
+    dst_size: (u32, u32),
+    lb: (u32, u32, u32, u32),
+) -> windows::core::Result<()> {
+    // Align to even pixel boundaries required by 4:2:0 NV12 chroma subsampling.
+    let x = (lb.0 & !1) as i32;
+    let y = (lb.1 & !1) as i32;
+    let r = ((lb.0 + lb.2).min(dst_size.0) & !1) as i32;
+    let b = ((lb.1 + lb.3).min(dst_size.1) & !1) as i32;
+    let w = dst_size.0 as i32;
+    let h = dst_size.1 as i32;
+
+    if x == 0 && y == 0 && r == w && b == h {
+        return Ok(());
+    }
+
+    let mut y_rects = Vec::with_capacity(4);
+    let mut uv_rects = Vec::with_capacity(4);
+    let mut push_bar = |left: i32, top: i32, right: i32, bottom: i32| {
+        if right > left && bottom > top {
+            y_rects.push(RECT {
+                left,
+                top,
+                right,
+                bottom,
+            });
+            uv_rects.push(RECT {
+                left: left >> 1,
+                top: top >> 1,
+                right: right >> 1,
+                bottom: bottom >> 1,
+            });
+        }
+    };
+
+    push_bar(0, 0, x, h);
+    push_bar(r, 0, w, h);
+    push_bar(x, 0, r, y);
+    push_bar(x, b, r, h);
+
+    if y_rects.is_empty() {
+        return Ok(());
+    }
+
+    // SAFETY: `slot` is exclusively owned on `device`; `y_rtv` and `uv_rtv` view `R8_UNORM`/`R8G8_UNORM` planes.
+    unsafe {
+        let (y_rtv, uv_rtv) = slot.ensure_rtvs(device)?;
+        let y_color = [16.0_f32 / 255.0, 0.0, 0.0, 1.0];
+        let uv_color = [128.0_f32 / 255.0, 128.0_f32 / 255.0, 0.0, 1.0];
+        ctx1.ClearView(y_rtv, &y_color, Some(&y_rects));
+        ctx1.ClearView(uv_rtv, &uv_color, Some(&uv_rects));
+    }
+    Ok(())
+}
+
 /// Fixed-function D3D11 video processor converting BGRA -> letterboxed BT.601 studio-range NV12.
 struct VideoProcConverter {
     /// Cached per-texture input views for the current `generation` (declared first so views drop before
@@ -1765,6 +1871,7 @@ struct VideoProcConverter {
     video_device: ID3D11VideoDevice,
     video_context: ID3D11VideoContext,
     video_context1: Option<ID3D11VideoContext1>,
+    device_context1: Option<ID3D11DeviceContext1>,
     enumerator: Option<ID3D11VideoProcessorEnumerator>,
     processor: Option<ID3D11VideoProcessor>,
     src_size: (u32, u32),
@@ -1777,11 +1884,13 @@ impl VideoProcConverter {
         let video_device: ID3D11VideoDevice = device.cast()?;
         let video_context: ID3D11VideoContext = context.cast()?;
         let video_context1: Option<ID3D11VideoContext1> = context.cast().ok();
+        let device_context1: Option<ID3D11DeviceContext1> = context.cast().ok();
         Ok(Self {
             input_views: Vec::with_capacity(MAX_VPIV_CACHE),
             video_device,
             video_context,
             video_context1,
+            device_context1,
             enumerator: None,
             processor: None,
             src_size: (0, 0),
@@ -1865,6 +1974,8 @@ impl VideoProcConverter {
             }
             // Studio-range BT.601 black (Y=16, Cb=128, Cr=128) so letterbox bars match `convert.rs` instead of
             // writing out-of-range superblack Y=0 on drivers that skip nominal-range mapping for RGBA backgrounds.
+            // Note: AMD drivers ignore `YCbCr = true` and convert `bg` as RGBA; `clear_nv12_letterbox_bars`
+            // forces studio black (16, 128, 128) on the letterbox bars right after `VideoProcessorBlt`.
             let bg = D3D11_VIDEO_COLOR {
                 Anonymous: D3D11_VIDEO_COLOR_0 {
                     YCbCr: D3D11_VIDEO_COLOR_YCbCrA {
@@ -1887,8 +1998,10 @@ impl VideoProcConverter {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     unsafe fn convert(
         &mut self,
+        device: &ID3D11Device,
         src_tex: &ID3D11Texture2D,
         src_size: (u32, u32),
         crop: Crop,
@@ -2007,7 +2120,11 @@ impl VideoProcConverter {
                 std::slice::from_ref(&stream),
             );
             drop(ManuallyDrop::into_inner(stream.pInputSurface));
-            res
+            res?;
+            if let Some(ctx1) = &self.device_context1 {
+                clear_nv12_letterbox_bars(device, ctx1, slot, dst_size, lb)?;
+            }
+            Ok(())
         }
     }
 }
@@ -2107,32 +2224,9 @@ impl HlslNv12Converter {
     ) -> windows::core::Result<()> {
         // SAFETY: `slot` is exclusively owned; `R8_UNORM` and `R8G8_UNORM` RTVs bind luma/chroma planes of NV12.
         unsafe {
-            if slot.y_rtv.is_none() || slot.uv_rtv.is_none() {
-                let y_desc = D3D11_RENDER_TARGET_VIEW_DESC {
-                    Format: DXGI_FORMAT_R8_UNORM,
-                    ViewDimension: D3D11_RTV_DIMENSION_TEXTURE2D,
-                    Anonymous: D3D11_RENDER_TARGET_VIEW_DESC_0 {
-                        Texture2D: D3D11_TEX2D_RTV { MipSlice: 0 },
-                    },
-                };
-                let uv_desc = D3D11_RENDER_TARGET_VIEW_DESC {
-                    Format: DXGI_FORMAT_R8G8_UNORM,
-                    ViewDimension: D3D11_RTV_DIMENSION_TEXTURE2D,
-                    Anonymous: D3D11_RENDER_TARGET_VIEW_DESC_0 {
-                        Texture2D: D3D11_TEX2D_RTV { MipSlice: 0 },
-                    },
-                };
-                let mut y_rtv = None;
-                let mut uv_rtv = None;
-                device.CreateRenderTargetView(&slot.texture, Some(&y_desc), Some(&mut y_rtv))?;
-                device.CreateRenderTargetView(&slot.texture, Some(&uv_desc), Some(&mut uv_rtv))?;
-                slot.y_rtv = Some(y_rtv.ok_or_else(e_fail)?);
-                slot.uv_rtv = Some(uv_rtv.ok_or_else(e_fail)?);
-                slot.idle_refcount = com_refcount(&slot.texture);
-            }
-            let (Some(y_rtv), Some(uv_rtv)) = (&slot.y_rtv, &slot.uv_rtv) else {
-                return Err(e_fail());
-            };
+            let (y_rtv, uv_rtv) = slot.ensure_rtvs(device)?;
+            let y_rtv = y_rtv.clone();
+            let uv_rtv = uv_rtv.clone();
             let srv_desc = D3D11_SHADER_RESOURCE_VIEW_DESC {
                 Format: DXGI_FORMAT_B8G8R8A8_UNORM,
                 ViewDimension: D3D11_SRV_DIMENSION_TEXTURE2D,
@@ -2443,7 +2537,7 @@ impl GpuNv12Pipeline {
         let res = unsafe {
             match &mut self.backend {
                 Nv12Backend::VideoProc(vpe) => {
-                    match vpe.convert(src_tex, src_size, crop, dst_size, lb, slot_mut) {
+                    match vpe.convert(device, src_tex, src_size, crop, dst_size, lb, slot_mut) {
                         Ok(()) => Ok(()),
                         Err(vpe_err) => {
                             tracing::debug!(
