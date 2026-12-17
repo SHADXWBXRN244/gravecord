@@ -133,7 +133,10 @@ struct State {
     codec_failure: AtomicU8,
     fell_back: AtomicBool,
     captured: AtomicU64,
-    fresh_frames: AtomicU64,
+    /// Source pictures presented on the share's target cadence (`settings.fps`), including those skipped because
+    /// the encoder or pacer was behind (`held` / `gpu_mode && pending`), replaced in `Handoff`, or dropped by
+    /// `WindowDrop`. Idle repeats are not source pictures and do not increment this counter.
+    delivered: AtomicU64,
     target_fps: u32,
     hdr_frames: AtomicU64,
     hdr_capable: AtomicBool,
@@ -150,6 +153,9 @@ struct State {
     preview_taken: AtomicU64,
     /// When the pacing gate takes the next frame.
     cadence: Cadence,
+    /// Independent pacing grid for [`Self::delivered`] so counting source pictures never shifts [`Self::cadence`]
+    /// when GPU-direct or held frames are skipped before admission.
+    delivered_cadence: Cadence,
     /// The network side is behind: frames are skipped before they are encoded, never after.
     held: AtomicBool,
     /// One picture in this many is not encoded (the sender's congestion window); 0 drops none.
@@ -217,7 +223,7 @@ impl Worker {
             codec_failure: AtomicU8::new(0),
             fell_back: AtomicBool::new(false),
             captured: AtomicU64::new(0),
-            fresh_frames: AtomicU64::new(0),
+            delivered: AtomicU64::new(0),
             target_fps: settings.fps,
             hdr_frames: AtomicU64::new(0),
             hdr_capable: AtomicBool::new(false),
@@ -229,6 +235,7 @@ impl Worker {
             local_bt709: Arc::new(AtomicBool::new(false)),
             preview_taken: AtomicU64::new(0),
             cadence: Cadence::new(settings.fps),
+            delivered_cadence: Cadence::new(settings.fps),
             held: AtomicBool::new(false),
             drop_every: AtomicU32::new(0),
             soundshare_failed: AtomicBool::new(false),
@@ -401,6 +408,11 @@ impl Worker {
         self.state.captured.load(Ordering::Acquire)
     }
 
+    /// Source pictures delivered on the share's target cadence, including frames skipped while held or while the
+    /// encoder was busy. Excludes idle repeats on a still screen.
+    pub fn delivered(&self) -> u64 {
+        self.state.delivered.load(Ordering::Acquire)
+    }
     /// How long has elapsed since the capturer delivered a fresh frame.
     pub fn stale_for(&self) -> Duration {
         let now_ms = self.state.origin.elapsed().as_millis() as u64;
@@ -421,16 +433,6 @@ impl Worker {
     /// Access units handed to the `video` callback.
     pub fn encoded(&self) -> u64 {
         self.state.encoded.load(Ordering::Acquire)
-    }
-
-    /// Fresh frames received from the capture backend (excluding idle repeats).
-    pub fn fresh_frames(&self) -> u64 {
-        self.state.fresh_frames.load(Ordering::Acquire)
-    }
-
-    /// Whether the worker is currently skipping or holding frames due to pacer/congestion throttling.
-    pub fn is_throttled(&self) -> bool {
-        self.state.held.load(Ordering::Acquire) || self.state.drop_every.load(Ordering::Acquire) != 0
     }
 
     /// Target framerate configured for this share.
@@ -789,6 +791,18 @@ fn superseded_cpu_frame(
     !is_texture && direct_since.is_some_and(|since| captured_at < since)
 }
 
+fn record_source_delivery(
+    ready: bool,
+    stop: bool,
+    delivered_cadence: &Cadence,
+    delivered: &AtomicU64,
+    now: u64,
+) {
+    if ready && !stop && delivered_cadence.admit(now) {
+        delivered.fetch_add(1, Ordering::AcqRel);
+    }
+}
+
 fn should_admit_frame(
     ready: bool,
     stop: bool,
@@ -822,14 +836,24 @@ fn run(
     let gpu_gate = gpu_active.clone();
     let pending_gate = handoff.clone();
     let want = move || {
+        let ready = ready_gate.load(Ordering::Acquire);
+        let stop = gate.stop.load(Ordering::Acquire);
+        let now = micros(gate.origin).max(1);
+        record_source_delivery(
+            ready,
+            stop,
+            &gate.delivered_cadence,
+            &gate.delivered,
+            now,
+        );
         should_admit_frame(
-            ready_gate.load(Ordering::Acquire),
-            gate.stop.load(Ordering::Acquire),
+            ready,
+            stop,
             gate.held.load(Ordering::Acquire),
             gpu_gate.load(Ordering::Acquire),
             pending_gate.has_pending(),
             &gate.cadence,
-            micros(gate.origin).max(1),
+            now,
         )
     };
     let delivered = state.clone();
@@ -1066,7 +1090,6 @@ fn run(
             Some(frame) => {
                 keyframe_wait = None;
                 last_fresh = Instant::now();
-                state.fresh_frames.fetch_add(1, Ordering::Relaxed);
                 state.last_fresh_ms.store(
                     state.origin.elapsed().as_millis() as u64,
                     Ordering::Release,
@@ -2549,6 +2572,41 @@ mod tests {
         drop(receive);
         handoff.deliver(11, &send);
         assert!(!handoff.has_pending());
+    }
+
+    #[test]
+    fn source_delivery_counts_cadence_paced_frames_even_when_held_or_encoder_busy() {
+        let delivered = AtomicU64::new(0);
+        let delivered_cadence = Cadence::new(60);
+        let admit_cadence = Cadence::new(60);
+
+        // Before capture is ready or after stop, nothing counts.
+        record_source_delivery(false, false, &delivered_cadence, &delivered, 1);
+        record_source_delivery(true, true, &delivered_cadence, &delivered, 1);
+        assert_eq!(delivered.load(Ordering::Acquire), 0);
+
+        // 144 Hz display for 1 second while GPU encoder is pending/held: delivered is capped at ~60,
+        // while `admit_cadence` is untouched.
+        let mut admitted = 0u64;
+        for i in 0..144u64 {
+            let now = 1 + i * 1_000_000 / 144;
+            record_source_delivery(true, false, &delivered_cadence, &delivered, now);
+            if should_admit_frame(true, false, true, true, true, &admit_cadence, now) {
+                admitted += 1;
+            }
+        }
+        assert_eq!(admitted, 0);
+        assert_eq!(admit_cadence.due.load(Ordering::Acquire), 0);
+        assert_eq!(delivered.load(Ordering::Acquire), 60);
+
+        // 24 FPS film for 1 second on a 60 FPS share counts all 24 delivered frames.
+        let film_delivered = AtomicU64::new(0);
+        let film_cadence = Cadence::new(60);
+        for i in 0..24u64 {
+            let now = 1 + i * 1_000_000 / 24;
+            record_source_delivery(true, false, &film_cadence, &film_delivered, now);
+        }
+        assert_eq!(film_delivered.load(Ordering::Acquire), 24);
     }
 
     #[test]

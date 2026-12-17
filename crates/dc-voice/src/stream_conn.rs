@@ -11,7 +11,7 @@ use crate::{
     playout::CallPlayout,
     rtc_stats::{
         InboundAudioStats, InboundUserStats, InboundVideoStats, OutboundAudioStats, OutboundStats,
-        OutboundVideoStats, ScreenshareStats, StreamStats, TransportStats,
+        OutboundVideoStats, RemoteWantsTracker, ScreenshareStats, StreamStats, TransportStats,
     },
     rtp::{self, Mode, Transport},
     session::{
@@ -352,13 +352,6 @@ impl Capture {
             Self::Sim(_) => None,
         }
     }
-    fn source_metrics(&self) -> Option<(u64, bool)> {
-        match self {
-            Self::Screen(worker) => Some((worker.fresh_frames(), worker.is_throttled())),
-            _ => None,
-        }
-    }
-
     fn target_fps(&self) -> u32 {
         match self {
             Self::Screen(worker) => worker.target_fps(),
@@ -404,6 +397,18 @@ impl Capture {
             Self::Synthetic(..) => None,
             #[cfg(feature = "sim")]
             Self::Sim(_) => None,
+        }
+    }
+
+    fn delivered(&self) -> u64 {
+        match self {
+            Self::Screen(worker) => worker.delivered(),
+            Self::Synthetic(source, ..) => source.produced(),
+            #[cfg(feature = "sim")]
+            Self::Sim(share) => {
+                let (produced, skipped, _) = share.source.counts();
+                produced.saturating_add(skipped)
+            }
         }
     }
     /// The owner's own tile shows what the encoder takes, every picture, as the native engine's local video sink does
@@ -1273,8 +1278,8 @@ pub(crate) async fn run(
     let mut last_fps_at = Instant::now();
     let mut prev_encoded_frames = 0u64;
     let mut encoded_fps = 0u32;
-    let mut prev_fresh_frames = 0u64;
-    let mut source_idle = false;
+    let mut delivered_offset = 0u64;
+    let mut remote_wants = RemoteWantsTracker::default();
     let mut prev_decoded_frames = 0u64;
     let mut decoded_fps = 0u32;
     let mut outbound_audio_packets = 0u64;
@@ -1631,6 +1636,7 @@ pub(crate) async fn run(
                         let limits = new_source.limits();
                         sent_dims = Some((limits.width, limits.height));
                         if let Some(old) = capture.take() {
+                            delivered_offset = delivered_offset.saturating_add(old.delivered());
                             old.set_local_preview_enabled(false);
                             capture_stop = Some(CaptureStop::start(move || old.stop_for_replacement())?);
                         }
@@ -2251,17 +2257,6 @@ pub(crate) async fn run(
                         let enc_total = video_snap.as_ref().map_or(0, |v| v.frames_encoded);
                         encoded_fps = ((enc_total.saturating_sub(prev_encoded_frames)) as f32 / secs).round() as u32;
                         prev_encoded_frames = enc_total;
-                        source_idle = capture
-                            .as_ref()
-                            .and_then(Capture::source_metrics)
-                            .is_some_and(|(fresh_total, throttled)| {
-                                let fresh_fps = ((fresh_total.saturating_sub(prev_fresh_frames))
-                                    as f32
-                                    / secs)
-                                    .round() as u32;
-                                prev_fresh_frames = fresh_total;
-                                !throttled && fresh_fps <= encoded_fps.saturating_add(2)
-                            });
                         let dec_total = dec.as_ref().map_or(0, |d| d.frames_decoded);
                         decoded_fps = ((dec_total.saturating_sub(prev_decoded_frames)) as f32 / secs).round() as u32;
                         prev_decoded_frames = dec_total;
@@ -2393,6 +2388,10 @@ pub(crate) async fn run(
                                 height: out_h,
                                 fps_encoded: encoded_fps,
                                 frames_encoded: vs.frames_encoded,
+                                frames_delivered: delivered_offset
+                                    .saturating_add(capture.as_ref().map_or(0, Capture::delivered)),
+                                encode_busy_us: 0,
+                                sampled_at: Some(now.into_std()),
                                 frames_dropped: est.as_ref().map_or(0, |e| e.dropped_pictures),
                                 key_frames_encoded: vs.keyframes_encoded,
                                 qp_sum: 0,
@@ -2409,7 +2408,6 @@ pub(crate) async fn run(
                                 encrypt_success_count: vs.frames_encoded,
                                 encrypt_failure_count: 0,
                                 secure_frames_protocol_version: sf_version,
-                                source_idle,
                             }),
                         }
                     } else {
@@ -2422,6 +2420,7 @@ pub(crate) async fn run(
                         sending,
                         connected: enabled || waiting,
                         paused: controls.borrow().paused,
+                        remote_video_wants: remote_wants.state(),
                         outbound_loss_rate,
                         soundshare_failed: capture.as_ref().is_some_and(Capture::soundshare_failed),
                         screenshare: capture.as_ref().and_then(Capture::screenshare_stats),
@@ -2761,6 +2760,7 @@ pub(crate) async fn run(
                                 ssrc = ready.ssrc;
                                 video_ssrc = ready.video_ssrc;
                                 rtx_ssrc = ready.rtx_ssrc;
+                                remote_wants.reset();
                                 mode = Some(ready.mode);
                                 if server_version >= 6 {
                                     text_or_resume(&mut ws, &mut reconnect, transport.is_some(), signal::backend_version()).await?;
@@ -3018,6 +3018,9 @@ pub(crate) async fn run(
                                 }
                                 if clients.remove(&user) {
                                     let _ = events.send(StreamEvent::Participants { count: clients.len() });
+                                    if sending && clients.is_empty() {
+                                        remote_wants.reset();
+                                    }
                                 }
                                 if !sending && user == owner {
                                     receivers.remove(user);
@@ -3194,6 +3197,15 @@ pub(crate) async fn run(
                                     deadline = None;
                                 }
                                 text_or_resume(&mut ws, &mut reconnect, transport.is_some(), signal::speaking_flags(if audio_speaking { 2 } else { 0 }, ssrc)).await?;
+                            }
+                            Some(VoiceOp::MediaSinkWants) => {
+                                if sending {
+                                    remote_wants.observe(data, std::time::Instant::now());
+                                    debug!(
+                                        active = remote_wants.state().active,
+                                        "stream remote media sink wants updated"
+                                    );
+                                }
                             }
                             _ => debug!(op = message.raw_op, "stream signaling op ignored"),
                         }
