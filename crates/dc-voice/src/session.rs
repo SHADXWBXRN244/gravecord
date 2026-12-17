@@ -2219,7 +2219,6 @@ pub(crate) async fn run(
                         encrypt_success_count: vs.frames_encoded,
                         encrypt_failure_count: 0,
                         secure_frames_protocol_version: sf_version,
-                        source_idle: false,
                     });
                     let camera_stat = camera.as_ref().map(|_| CameraStats {
                         device_name: camera_wish

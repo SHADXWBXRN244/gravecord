@@ -166,7 +166,6 @@ pub struct OutboundVideoStats {
     pub encrypt_success_count: u64,
     pub encrypt_failure_count: u64,
     pub secure_frames_protocol_version: u32,
-    pub source_idle: bool,
 }
 
 /// Local camera capture/encoding state.
