@@ -1147,7 +1147,12 @@ impl Root {
                             "--background-base-low",
                         ))
                         .overflow_hidden()
-                        .child(img(small).size_full().object_fit(ObjectFit::Cover)),
+                        .child(
+                            img(small)
+                                .size_full()
+                                .rounded_full()
+                                .object_fit(ObjectFit::Cover),
+                        ),
                 )
             });
         let art_node = if let Some(gid) = clickable_game_id.clone() {
@@ -1323,7 +1328,12 @@ impl Root {
                     .relative()
                     .bg(color("--background-mod-normal"))
                     .when_some(preview.clone(), |tile, preview| {
-                        tile.child(img(preview).size_full().object_fit(ObjectFit::Contain))
+                        tile.child(
+                            img(preview)
+                                .size_full()
+                                .rounded(px(8.))
+                                .object_fit(ObjectFit::Contain),
+                        )
                             .child(
                                 div()
                                     .absolute()

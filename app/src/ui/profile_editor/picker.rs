@@ -1184,6 +1184,7 @@ impl Root {
                     .top_0()
                     .left_0()
                     .size_full()
+                    .rounded(px(8.))
                     .object_fit(ObjectFit::Cover)
             }))
             .child(
@@ -1279,6 +1280,7 @@ impl Root {
                         .left_0()
                         .w(px(width))
                         .h(px(height))
+                        .rounded(px(4.))
                         .object_fit(ObjectFit::Cover)
                         .into_any_element()
                 })

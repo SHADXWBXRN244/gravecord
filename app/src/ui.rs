@@ -1676,6 +1676,8 @@ pub struct Root {
     follow: Option<announcements::FollowModal>,
     /// Module 505859 after a follow: the picture and the line it picked.
     follow_success: Option<(usize, usize)>,
+    /// Module 342952: channel id whose private-channel access `+N` overflow user list popout is open.
+    access_overflow: Option<Id>,
     /// "Wanna join more servers?" (module 716480) is open.
     guild_cap_upsell: bool,
     /// "Introducing App Directory" (module 633605) is open for this server.
@@ -2540,6 +2542,7 @@ impl Root {
             channel_status: None,
             follow: None,
             follow_success: None,
+            access_overflow: None,
             guild_cap_upsell: false,
             app_directory_promo: None,
             guide_celebration: None,
@@ -3679,6 +3682,7 @@ impl Root {
                 if name == "GUILD_MEMBERS_CHUNK" {
                     self.refresh_autocomplete(true, cx);
                     self.request_role_popout_images();
+                    self.request_private_access_avatars();
                 }
                 self.soundboard_dispatch(&name, &data, cx);
                 match name.as_str() {
@@ -3727,7 +3731,10 @@ impl Root {
                     self.rebuild_rows();
                     self.restore_scroll_anchor(anchor);
                 }
-                if matches!(name.as_str(), "CHANNEL_CREATE" | "CHANNEL_RECIPIENT_ADD") {
+                if matches!(
+                    name.as_str(),
+                    "CHANNEL_CREATE" | "CHANNEL_UPDATE" | "CHANNEL_RECIPIENT_ADD"
+                ) {
                     self.request_images();
                     if self.guild.is_none() {
                         self.request_group_images();
@@ -6573,8 +6580,17 @@ impl Root {
                         .filter_map(|m| m.extra.interaction.as_ref().map(|(_, u)| u.id)),
                 );
             }
+            if let Some(channel) = self.current_channel()
+                && self.channel_icon_facts(channel, false).private
+            {
+                users.extend(announcements::private_access_candidate_ids(
+                    guild,
+                    &channel.overwrites,
+                ));
+            }
             self.request_display_members(id, users);
         }
+        self.request_private_access_avatars();
         self.request_quick_reaction_images();
         self.request_stored_app_icon();
         self.request_role_icon_images();
@@ -11291,7 +11307,10 @@ impl Root {
                                 .h(px(130.))
                                 .relative()
                                 .children(banner_img.map(|image| {
-                                    img(image).size_full().object_fit(gpui::ObjectFit::Cover)
+                                    img(image)
+                                        .size_full()
+                                        .object_fit(gpui::ObjectFit::Cover)
+                                        .when(!has_top_notice, |el| el.rounded_tl(px(11.)))
                                 }))
                                 .child(
                                     div()
@@ -20540,7 +20559,10 @@ impl Render for Root {
                 if event.keystroke.key == "escape" && this.menu.is_none() {
                     this.submenu = None;
                 }
-                if event.keystroke.key == "escape" && this.notify_open {
+                if event.keystroke.key == "escape" && this.access_overflow.take().is_some() {
+                    cx.notify();
+                    cx.stop_propagation();
+                } else if event.keystroke.key == "escape" && this.notify_open {
                     this.notify_open = false;
                     this.notify_submenu = None;
                     cx.notify();
@@ -21664,6 +21686,7 @@ impl Render for Root {
             .children(self.create_channel_modal(cx))
             .children(self.channel_status_modal(window, cx))
             .children(self.follow_modal(cx))
+            .children(self.private_access_overflow_popout(window, cx))
             .children(self.start_stage_modal(window, cx))
             .children(self.stage_welcome_modal(cx))
             .children(self.stage_end_modal(cx))

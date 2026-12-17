@@ -2615,6 +2615,7 @@ impl Root {
                                 this.child(
                                     gpui::img(image)
                                         .size_full()
+                                        .rounded(px(8.))
                                         .object_fit(gpui::ObjectFit::Contain),
                                 )
                             })

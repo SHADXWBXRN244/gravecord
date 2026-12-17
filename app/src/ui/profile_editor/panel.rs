@@ -286,7 +286,7 @@ impl Root {
                 .overflow_hidden()
                 .bg(color("--background-surface-highest"));
             match image {
-                Some(image) => tile.child(img(image).size(px(24.))),
+                Some(image) => tile.child(img(image).size(px(24.)).rounded(px(4.))),
                 None => tile,
             }
         });
@@ -521,6 +521,7 @@ impl Root {
                                 .top_0()
                                 .left_0()
                                 .size_full()
+                                .rounded(px(4.))
                                 .object_fit(gpui::ObjectFit::Cover)
                         }),
                     )
@@ -571,6 +572,7 @@ impl Root {
                                         .top_0()
                                         .left_0()
                                         .size_full()
+                                        .rounded(px(4.))
                                         .object_fit(gpui::ObjectFit::Cover)
                                 }),
                             ),
@@ -697,6 +699,7 @@ impl Root {
                 img(image)
                     .w(px(100.))
                     .h(px(100.))
+                    .rounded(px(7.))
                     .object_fit(gpui::ObjectFit::Cover)
             }))
             .children(banner_image.is_none().then(plus_badge))
@@ -978,6 +981,7 @@ impl Root {
                 img(image)
                     .w(px(208.))
                     .h(px(100.))
+                    .rounded(px(7.))
                     .object_fit(gpui::ObjectFit::Cover)
             }))
             .child(div().absolute().inset_0().bg(rgba(0x00000066)));

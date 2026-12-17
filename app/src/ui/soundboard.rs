@@ -2249,7 +2249,9 @@ impl Root {
                         .line_height(px(12.))
                         .text_color(color("--text-default"))
                         .map(|this| match picture {
-                            Some(picture) => this.child(img(picture).size(px(32.))),
+                            Some(picture) => {
+                                this.child(img(picture).size(px(32.)).rounded(px(8.)))
+                            }
                             None => this.child(acronym),
                         })
                         .into_any_element()

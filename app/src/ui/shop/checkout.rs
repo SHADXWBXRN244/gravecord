@@ -998,6 +998,7 @@ impl Root {
                                             .children(holder_banner_img.map(|image| {
                                                 img(image)
                                                     .size_full()
+                                                    .rounded_t(px(7.))
                                                     .object_fit(gpui::ObjectFit::Cover)
                                             })),
                                     )
