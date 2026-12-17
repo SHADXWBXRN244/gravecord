@@ -548,6 +548,7 @@ impl Root {
                         viewers,
                     );
                 }
+                let max = started.map(|started| started.quality.1);
                 let wins = if let Some(video) = stream.outbound.video.as_ref() {
                     let history = self.av_errors.history.entry((owner, true)).or_default();
                     push(
