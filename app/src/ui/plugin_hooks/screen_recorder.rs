@@ -172,6 +172,24 @@ fn translate_screen_error(err: &str) -> &str {
             "Screen capture cancelled",
             "Захват экрана отменён",
         ),
+        "Selected window is no longer available or cannot be captured" => {
+            crate::ui::settings::i18n::tr(
+                "Selected window is no longer available or cannot be captured",
+                "Выбранное окно больше недоступно или его не удаётся захватить",
+            )
+        }
+        "Selected window was closed or replaced before fallback" => crate::ui::settings::i18n::tr(
+            "Selected window was closed or replaced before fallback",
+            "Выбранное окно было закрыто или заменено до переключения метода захвата",
+        ),
+        "Selected display is no longer available" => crate::ui::settings::i18n::tr(
+            "Selected display is no longer available",
+            "Выбранный экран больше недоступен",
+        ),
+        "Screen sharing was cancelled" => crate::ui::settings::i18n::tr(
+            "Screen sharing was cancelled",
+            "Демонстрация экрана была отменена",
+        ),
         _ => err,
     }
 }
