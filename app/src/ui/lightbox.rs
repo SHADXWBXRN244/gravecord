@@ -1607,18 +1607,23 @@ impl Root {
                 .flex_col()
                 .child(detail_row(
                     "lightbox-details-name",
-                    "Filename",
+                    dc_intl::tr("Filename"),
                     details.name.clone(),
                     cx,
                 ))
                 .child(detail_row(
                     "lightbox-details-size",
-                    "Size",
+                    dc_intl::tr("Size"),
                     details.size.clone(),
                     cx,
                 ))
                 .children(details.alt.clone().map(|alt| {
-                    detail_row("lightbox-details-alt", "Description (Alt Text)", alt, cx)
+                    detail_row(
+                        "lightbox-details-alt",
+                        dc_intl::tr("Description (Alt Text)"),
+                        alt,
+                        cx,
+                    )
                 }))
                 .on_click(|_, _, cx| cx.stop_propagation())
         });
@@ -1640,7 +1645,7 @@ impl Root {
                 .line_height(px(18.))
                 .font_weight(FontWeight(500.))
                 .text_color(midnight("--text-default"))
-                .child("View Details")
+                .child(dc_intl::tr("View Details"))
                 .child(
                     gpui::svg()
                         .path("icons/menu_caret.svg")
@@ -1672,7 +1677,7 @@ impl Root {
                 .font_weight(FontWeight(500.))
                 .text_color(midnight("--text-strong"))
                 .child(icon("menu_id", 20., "--interactive-text-default"))
-                .child("Copy Attachment ID")
+                .child(dc_intl::tr("Copy Attachment ID"))
                 .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                     if *hovered && let Some(open) = this.lightbox.as_mut() {
                         open.details_open = false;
@@ -1721,8 +1726,8 @@ impl Root {
                     cx.notify();
                 }
             }))
-            .children(can_copy.then(|| row("lightbox-copy-image", "Copy Image", cx)))
-            .child(row("lightbox-copy-link", "Copy Media Link", cx))
+            .children(can_copy.then(|| row("lightbox-copy-image", dc_intl::tr("Copy Image"), cx)))
+            .child(row("lightbox-copy-link", dc_intl::tr("Copy Media Link"), cx))
             .when(view_details.is_some() || copy_id.is_some(), |this| {
                 this.child(separator())
             })

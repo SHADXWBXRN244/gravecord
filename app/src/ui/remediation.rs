@@ -106,7 +106,7 @@ impl Root {
                     "Not enough?",
                     "Block instead",
                     "Stop direct contact and limit what they view",
-                    "Ignore",
+                    dc_intl::tr("Ignore"),
                 ),
                 Remedy::Block => (
                     "deny_circle",
@@ -132,7 +132,7 @@ impl Root {
                     "Too much?",
                     "Ignore instead",
                     "Get space from them without letting them know",
-                    "Block",
+                    dc_intl::tr("Block"),
                 ),
             };
         // `confirmationHeader_RETnwM`: the avatar with its badge (32px, 4px of modal colour around a 24px icon).
@@ -387,7 +387,7 @@ impl Root {
                     .child(
                         footer_button(
                             "remediation-cancel",
-                            "Cancel",
+                            dc_intl::tr("Cancel"),
                             "--control-secondary-background-default",
                             "--control-secondary-border-default",
                             "--control-secondary-text-default",
@@ -442,5 +442,5 @@ impl Root {
 
 /// Labels for the profile menu's Ignore and Block entries in the current state.
 pub(super) fn ignore_label(ignored: bool) -> SharedString {
-    if ignored { "Unignore" } else { "Ignore" }.into()
+    dc_intl::tr(if ignored { "Unignore" } else { "Ignore" }).into()
 }

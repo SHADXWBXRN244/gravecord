@@ -135,7 +135,7 @@ impl Root {
         let field = cx.new(|cx| {
             let mut editor = Editor::search(super::editor_style(), cx);
             editor.set_keeps_text(true);
-            editor.set_placeholder("Search for a game...".to_owned());
+            editor.set_placeholder(dc_intl::tr("Search for a game...").to_owned());
             editor
         });
         let events = cx.subscribe(&field, |this, editor, event: &EditorEvent, cx| {
@@ -406,7 +406,7 @@ impl Root {
                     .line_height(px(24.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--text-strong"))
-                    .child("Games"),
+                    .child(dc_intl::tr("Games")),
             )
             .child(
                 div()
@@ -414,7 +414,7 @@ impl Root {
                     .text_size(px(14.))
                     .line_height(px(18.))
                     .text_color(color("--text-default"))
-                    .child("What games does your server play?"),
+                    .child(dc_intl::tr("What games does your server play?")),
             )
             .child(
                 div()

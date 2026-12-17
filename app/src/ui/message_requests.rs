@@ -625,7 +625,7 @@ impl Root {
                     .line_height(px(20.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--text-strong"))
-                    .child("Message Requests"),
+                    .child(dc_intl::tr("Message Requests")),
             )
             .child(
                 div()
@@ -635,14 +635,14 @@ impl Root {
                     .bg(color("--background-mod-strong")),
             )
             .child(div().flex_none().w(px(4.)))
-            .child(tab("mr-tab-requests", "Requests".to_owned(), Tab::Requests))
+            .child(tab("mr-tab-requests", dc_intl::tr("Requests").to_owned(), Tab::Requests))
             .child(tab(
                 "mr-tab-spam",
                 // `ulKXHp`, or `5jtrlZ` with the count.
                 if spam == 0 {
-                    "Spam".to_owned()
+                    dc_intl::tr("Spam").to_owned()
                 } else {
-                    format!("Spam ({spam})")
+                    format!("{} ({spam})", dc_intl::tr("Spam"))
                 },
                 Tab::Spam,
             ))
@@ -653,8 +653,8 @@ impl Root {
     fn mr_empty(&self) -> AnyElement {
         let note = match self.message_requests.tab {
             // `SXrqTf` and `hasFPQ`.
-            Tab::Requests => "There are no pending message requests. Here's Wumpus for now.",
-            Tab::Spam => "There are no spam requests. Here's Wumpus for now.",
+            Tab::Requests => dc_intl::tr("There are no pending message requests. Here's Wumpus for now."),
+            Tab::Spam => dc_intl::tr("There are no spam requests. Here's Wumpus for now."),
         };
         let art = self.images.get(ART_KEY).cloned();
         div()
@@ -913,7 +913,7 @@ impl Root {
                 .flex_none()
                 .ml_auto()
                 .child(div().mr(px(16.)).child(
-                    small_button("mr-ignore", "Ignore", Tone::Secondary, !busy).on_click(
+                    small_button("mr-ignore", dc_intl::tr("Ignore"), Tone::Secondary, !busy).on_click(
                         cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.mr_reject(id, cx);
@@ -921,7 +921,7 @@ impl Root {
                     ),
                 ))
                 .child(
-                    small_button("mr-accept", "Accept DM", Tone::Primary, !busy).on_click(
+                    small_button("mr-accept", dc_intl::tr("Accept DM"), Tone::Primary, !busy).on_click(
                         cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.mr_accept(id, cx);

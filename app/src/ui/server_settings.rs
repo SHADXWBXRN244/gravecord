@@ -618,7 +618,7 @@ impl Root {
             style.line_height = 21.;
             let mut editor = Editor::new(style, cx);
             editor.set_max_height(px(3. * 21.));
-            editor.set_placeholder("Tell the world a bit about this server.".to_owned());
+            editor.set_placeholder(dc_intl::tr("Tell the world a bit about this server.").to_owned());
             editor
         });
         let traits: [Entity<Editor>; 5] = std::array::from_fn(|_| plain(cx));
@@ -1031,7 +1031,7 @@ impl Root {
                     .line_height(px(18.))
                     .font_weight(FontWeight(500.))
                     .text_color(color("--white"))
-                    .child("Change Server Icon")
+                    .child(dc_intl::tr("Change Server Icon"))
                     .on_click(cx.listener(|this, _, _, cx| this.pick_server_icon(cx))),
             )
             .when(open.icon.is_some(), |this| {
@@ -1051,7 +1051,7 @@ impl Root {
                         .line_height(px(18.))
                         .font_weight(FontWeight(500.))
                         .text_color(color("--control-critical-secondary-text-default"))
-                        .child("Remove Icon")
+                        .child(dc_intl::tr("Remove Icon"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(open) = this.server_settings.as_mut() {
                                 open.icon = None;
@@ -1266,7 +1266,7 @@ impl Root {
             .child(div().mt(px(40.)).child(Self::field_label(dc_intl::tr("Name"))).child(field(open.name.clone(), 40.)))
             .child(divider())
             .child(label(dc_intl::tr("Icon")))
-            .child(hint("We recommend an image of at least 512x512.").mb(px(8.)))
+            .child(hint(dc_intl::tr("We recommend an image of at least 512x512.")).mb(px(8.)))
             .child(icon_buttons)
             .child(divider())
             .child(label(dc_intl::tr("Banner")).mb(px(8.)))
@@ -1277,7 +1277,7 @@ impl Root {
             .child(trait_rows)
             .child(divider())
             .child(label(dc_intl::tr("Description")))
-            .child(hint("How did your server get started? Why should people join?").mb(px(8.)))
+            .child(hint(dc_intl::tr("How did your server get started? Why should people join?")).mb(px(8.)))
             .child(
                 div()
                     .id("server-settings-description")

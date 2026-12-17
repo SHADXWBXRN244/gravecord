@@ -937,7 +937,7 @@ impl Root {
             style.line_height = 21.;
             let mut editor = Editor::new(style, cx);
             editor.set_max_height(px(3. * 21.));
-            editor.set_placeholder("Tell the world a bit about this server.".to_owned());
+            editor.set_placeholder(dc_intl::tr("Tell the world a bit about this server.").to_owned());
             editor.set_text(bits.description.as_deref().unwrap_or_default());
             editor
         });
@@ -1222,7 +1222,7 @@ impl Root {
         // The description box is shared with the Server Web Page, which words its hint differently.
         if let Some(editor) = self.discovery_state_description() {
             editor.update(cx, |editor, _| {
-                editor.set_placeholder("Tell the world a bit about this server.".to_owned())
+                editor.set_placeholder(dc_intl::tr("Tell the world a bit about this server.").to_owned())
             });
         }
         match self.discovery_view(guild) {

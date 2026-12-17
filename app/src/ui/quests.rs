@@ -274,9 +274,9 @@ impl State {
 /// The text of the Filters button (`CEfkXl`): the count shows once something is chosen.
 fn filters_label(selected: usize) -> String {
     if selected == 0 {
-        "Filters".to_owned()
+        dc_intl::tr("Filters").to_owned()
     } else {
-        format!("Filters: {selected}")
+        format!("{}: {selected}", dc_intl::tr("Filters"))
     }
 }
 
@@ -2822,10 +2822,10 @@ impl Root {
                     // `.tabs_fgRQ5j`: "All Quests" ends at 529.8 and "Claimed Quests" starts at 561.8.
                     .gap(px(32.))
                     .h(px(48.))
-                    .child(tab("quests-tab-all", "All Quests", Tab::All, cx))
+                    .child(tab("quests-tab-all", dc_intl::tr("All Quests"), Tab::All, cx))
                     .child(tab(
                         "quests-tab-claimed",
-                        "Claimed Quests",
+                        dc_intl::tr("Claimed Quests"),
                         Tab::Claimed,
                         cx,
                     )),
@@ -2895,7 +2895,7 @@ impl Root {
                     .items_center()
                     .justify_between()
                     .gap(px(16.))
-                    .child(text(20., 24., 500., "--text-strong").child("Available Quests"))
+                    .child(text(20., 24., 500., "--text-strong").child(dc_intl::tr("Available Quests")))
                     .child(controls),
             )
             .when(empty, |this| {
@@ -3199,7 +3199,7 @@ impl Root {
                         if self.quests.questify_sort && super::plugin_hooks::questify::active() {
                             "Questify".to_owned()
                         } else {
-                            self.quests.sort.label().to_owned()
+                            dc_intl::tr(self.quests.sort.label()).to_owned()
                         },
                         "select_chevron",
                         menu == Menu::Sort,
@@ -3300,7 +3300,7 @@ impl Root {
                 below,
                 cx,
             )
-            .child(text(14., 18., 600., "--text-subtle").child("Sort by"))
+            .child(text(14., 18., 600., "--text-subtle").child(dc_intl::tr("Sort by")))
             .child(
                 div()
                     .mt(px(16.))
@@ -3353,7 +3353,7 @@ impl Root {
                             .child(super::create_channel::radio(
                                 !questify_selected && method == current,
                             ))
-                            .child(text(16., 20., 400., "--text-default").child(method.label()))
+                            .child(text(16., 20., 400., "--text-default").child(dc_intl::tr(method.label())))
                     })),
             ),
         )
@@ -3385,7 +3385,7 @@ impl Root {
                 );
             }
             menu = menu
-                .child(text(14., 18., 600., "--text-subtle").child(*heading))
+                .child(text(14., 18., 600., "--text-subtle").child(dc_intl::tr(*heading)))
                 .child(
                     div()
                         .mt(px(16.))
@@ -3422,7 +3422,7 @@ impl Root {
                                     cx.notify();
                                 }))
                                 .child(super::server_games::checkbox(on))
-                                .child(text(16., 20., 400., "--text-strong").child(filter.label()))
+                                .child(text(16., 20., 400., "--text-strong").child(dc_intl::tr(filter.label())))
                         })),
                 );
         }
@@ -3473,7 +3473,7 @@ impl Root {
                             }))
                             .child(
                                 text(14., 18., 500., "--control-secondary-text-default")
-                                    .child("Clear"),
+                                    .child(dc_intl::tr("Clear")),
                             ),
                     ),
             ),
