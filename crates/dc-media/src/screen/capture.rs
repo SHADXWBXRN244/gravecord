@@ -5323,7 +5323,10 @@ impl Capture {
 
     /// Releases the periodic thumbnail VPE processor and its staging textures between 5-minute preview bursts.
     pub(crate) fn clear_preview_vpe(&self) {
-        let mut guard = self.reader.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(shared) = self.reader.as_ref() else {
+            return;
+        };
+        let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
         guard.0.0.preview_vpe = None;
     }
 

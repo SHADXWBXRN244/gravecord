@@ -782,15 +782,17 @@ mod native {
         // SAFETY: `param` points to `&mut (HashSet<u32>, HashMap<u32, String>)` during `EnumWindows`.
         unsafe {
             let snap = &mut *(param as *mut (HashSet<u32>, HashMap<u32, String>));
-            if let Some((pid, _, titled)) = window_info(window) {
-                snap.0.insert(pid);
-                if titled && !snap.1.contains_key(&pid) {
+            if let Some(candidate) = inspect_window(window)
+                && super::is_windowed_process_candidate(&candidate)
+            {
+                snap.0.insert(candidate.pid);
+                if candidate.title_non_empty && !snap.1.contains_key(&candidate.pid) {
                     let mut buf = [0u16; 256];
                     let len = GetWindowTextW(window, buf.as_mut_ptr(), buf.len() as i32);
                     if len > 0 {
                         let title = wide(&buf[..len as usize]);
                         if !title.trim().is_empty() {
-                            snap.1.insert(pid, title);
+                            snap.1.insert(candidate.pid, title);
                         }
                     }
                 }
