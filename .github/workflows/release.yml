@@ -112,7 +112,6 @@ jobs:
           $zipOut = Join-Path $PWD "shadowcord-portable.zip"
           Compress-Archive -Path (Join-Path $dist "shadowcord.exe"), (Join-Path $dist "app") -DestinationPath $zipOut -CompressionLevel Optimal
           Copy-Item (Join-Path $dist "shadowcord-setup.exe") (Join-Path $PWD "shadowcord-setup.exe") -Force
-          Copy-Item (Join-Path $dist "shadowcord-setup.exe") (Join-Path $PWD "gravecord-setup.exe") -Force
 
           $setupFile = Get-Item (Join-Path $PWD "shadowcord-setup.exe")
           $setupHash = (Get-FileHash $setupFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -151,12 +150,25 @@ jobs:
             if (-not $cand) { $cand = (git describe --tags --abbrev=0 --match "v*" HEAD^ 2>$null) }
             if ($cand) { $prevTag = $cand.Trim() }
           }
-          $commits = if ($prevTag) { git log "$prevTag..HEAD" --no-merges --format="- %s (%h)" 2>$null } else { git log -n 20 --no-merges --format="- %s (%h)" 2>$null }
-          if (-not $commits) { $commits = git log -n 15 --no-merges --format="- %s (%h)" 2>$null }
-          foreach ($line in $commits) {
-            if (-not [string]::IsNullOrWhiteSpace($line)) {
-              $notesLines.Add($line)
+          $commits = if ($prevTag) { git log "$prevTag..HEAD" --no-merges --format="%s" 2>$null } else { git log -n 40 --no-merges --format="%s" 2>$null }
+          if (-not $commits) { $commits = git log -n 30 --no-merges --format="%s" 2>$null }
+          $seenNotes = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+          foreach ($rawLine in $commits) {
+            if ([string]::IsNullOrWhiteSpace($rawLine)) { continue }
+            $msg = $rawLine.Trim()
+            if ($msg -match '^(chore|test|tests|docs|ci|build|style|refactor)(\([^)]*\))?:') { continue }
+            if ($msg -match '(?i)\b(callsim|harness|parity)\b') { continue }
+            $msg = $msg -replace '^port\([^)]*\):\s*', ''
+            $msg = $msg -replace '\s*\(upstream[^)]*\)', ''
+            $msg = ($msg -replace '(?i)\bupstream\b', '').Trim()
+            if ([string]::IsNullOrWhiteSpace($msg)) { continue }
+            if ($seenNotes.Add($msg)) {
+              $notesLines.Add("- $msg")
+              if ($seenNotes.Count -ge 20) { break }
             }
+          }
+          if ($seenNotes.Count -eq 0) {
+            $notesLines.Add("- Улучшения стабильности и производительности")
           }
           [System.IO.File]::WriteAllLines($notesPath, $notesLines, [System.Text.UTF8Encoding]::new($false))
 
@@ -170,6 +182,5 @@ jobs:
           body_path: release_notes.md
           files: |
             shadowcord-setup.exe
-            gravecord-setup.exe
             shadowcord-portable.zip
             update-feed.json
