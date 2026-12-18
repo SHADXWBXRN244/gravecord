@@ -145,23 +145,28 @@ impl State {
 
     /// None is a separator (desktop-core 1275).
     pub fn menu(self) -> Vec<Option<MenuItem>> {
+        self.menu_for_locale(dc_intl::locale().starts_with("ru"))
+    }
+
+    pub fn menu_for_locale(self, is_ru: bool) -> Vec<Option<MenuItem>> {
+        let tr = |en: &'static str, ru: &'static str| if is_ru { ru } else { en };
         let mut items = vec![Some(MenuItem::disabled("Shadowcord"))];
         let v = self.voice;
         if v.connected {
-            let mut mute = MenuItem::action("Mute", Action::Mute);
+            let mut mute = MenuItem::action(tr("Mute", "Отключить микрофон"), Action::Mute);
             mute.checked = v.self_mute || v.server_mute || v.suppressed;
             if v.suppressed || v.server_mute {
                 mute.label = if v.suppressed {
-                    "Suppressed"
+                    tr("Suppressed", "Подавлен")
                 } else {
-                    "Server Muted"
+                    tr("Server Muted", "Микрофон отключён сервером")
                 };
                 mute.enabled = false;
             }
-            let mut deaf = MenuItem::action("Deafen", Action::Deafen);
+            let mut deaf = MenuItem::action(tr("Deafen", "Отключить звук"), Action::Deafen);
             deaf.checked = v.self_deaf || v.server_deaf;
             if v.server_deaf {
-                deaf.label = "Server Deafened";
+                deaf.label = tr("Server Deafened", "Звук отключён сервером");
                 deaf.enabled = false;
             }
             items.extend([
@@ -169,7 +174,7 @@ impl State {
                 Some(mute),
                 Some(deaf),
                 Some(MenuItem::action(
-                    "Open Voice && Video Settings",
+                    tr("Open Voice && Video Settings", "Настройки голоса и видео"),
                     Action::VoiceSettings,
                 )),
             ]);
@@ -178,18 +183,24 @@ impl State {
         // On Linux only the AppImage updates itself; the package manager updates the others.
         if has_updater() {
             items.push(Some(MenuItem::action(
-                "Check For Updates...",
+                tr("Check For Updates...", "Проверить обновления..."),
                 Action::CheckUpdates,
             )));
         }
         items.extend([
             Some(MenuItem::action(
-                "Acknowledgements",
+                tr("Acknowledgements", "Благодарности"),
                 Action::Acknowledgements,
             )),
             None,
-            Some(MenuItem::action("Restart Shadowcord", Action::Restart)),
-            Some(MenuItem::action("Quit Shadowcord", Action::Quit)),
+            Some(MenuItem::action(
+                tr("Restart Shadowcord", "Перезапустить Shadowcord"),
+                Action::Restart,
+            )),
+            Some(MenuItem::action(
+                tr("Quit Shadowcord", "Выйти из Shadowcord"),
+                Action::Quit,
+            )),
         ]);
         items
     }
@@ -385,5 +396,66 @@ mod tests {
         assert!(state.hide_on_close(true));
         state.close_to_tray = false;
         assert!(!state.hide_on_close(true));
+    }
+
+    #[test]
+    fn tray_menu_supports_en_and_ru_locales() {
+        let idle = State::default();
+        let en_idle: Vec<_> = idle
+            .menu_for_locale(false)
+            .into_iter()
+            .flatten()
+            .map(|i| i.label)
+            .collect();
+        let ru_idle: Vec<_> = idle
+            .menu_for_locale(true)
+            .into_iter()
+            .flatten()
+            .map(|i| i.label)
+            .collect();
+        assert!(en_idle.contains(&"Acknowledgements"));
+        assert!(en_idle.contains(&"Restart Shadowcord"));
+        assert!(en_idle.contains(&"Quit Shadowcord"));
+        assert!(ru_idle.contains(&"Благодарности"));
+        assert!(ru_idle.contains(&"Перезапустить Shadowcord"));
+        assert!(ru_idle.contains(&"Выйти из Shadowcord"));
+
+        let mut voice_state = State {
+            voice: Voice {
+                connected: true,
+                ..Voice::default()
+            },
+            ..State::default()
+        };
+        let ru_voice: Vec<_> = voice_state
+            .menu_for_locale(true)
+            .into_iter()
+            .flatten()
+            .map(|i| i.label)
+            .collect();
+        assert!(ru_voice.contains(&"Отключить микрофон"));
+        assert!(ru_voice.contains(&"Отключить звук"));
+        assert!(ru_voice.contains(&"Настройки голоса и видео"));
+
+        voice_state.voice.server_mute = true;
+        voice_state.voice.server_deaf = true;
+        let ru_restricted: Vec<_> = voice_state
+            .menu_for_locale(true)
+            .into_iter()
+            .flatten()
+            .map(|i| i.label)
+            .collect();
+        assert!(ru_restricted.contains(&"Микрофон отключён сервером"));
+        assert!(ru_restricted.contains(&"Звук отключён сервером"));
+
+        voice_state.voice.server_mute = false;
+        voice_state.voice.suppressed = true;
+        let ru_suppressed: Vec<_> = voice_state
+            .menu_for_locale(true)
+            .into_iter()
+            .flatten()
+            .map(|i| i.label)
+            .collect();
+        assert!(ru_suppressed.contains(&"Подавлен"));
     }
 }
