@@ -114,6 +114,7 @@ gpui_platform = { path = "../vendor/zed/crates/gpui_platform", features = ["x11"
 
 [build-dependencies]
 embed-resource = "3"
+serde_json.workspace = true
 
 [dev-dependencies]
 qrcode = { version = "0.14", default-features = false }

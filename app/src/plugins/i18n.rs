@@ -1,18 +1,15 @@
 //! Russian localization dictionary for built-in plugins (`assets/i18n/plugins_ru.json`), tags, and
 //! Settings > Plugins chrome strings.
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use super::PluginTag;
 
-use super::{Kind, ListFieldKind, PluginTag};
+include!(concat!(env!("OUT_DIR"), "/plugins_ru_table.rs"));
 
-static RU_DICT: OnceLock<HashMap<String, String>> = OnceLock::new();
-
-fn dict() -> &'static HashMap<String, String> {
-    RU_DICT.get_or_init(|| {
-        serde_json::from_str(include_str!("../../assets/i18n/plugins_ru.json"))
-            .expect("valid app/assets/i18n/plugins_ru.json")
-    })
+fn lookup_ru(text: &str) -> Option<&'static str> {
+    RU_TABLE
+        .binary_search_by_key(&text, |(key, _)| *key)
+        .ok()
+        .map(|idx| RU_TABLE[idx].1)
 }
 
 /// Whether the active client locale is Russian.
@@ -25,7 +22,7 @@ pub(crate) fn tr(text: &'static str) -> &'static str {
     if text.is_empty() || !is_ru() {
         return text;
     }
-    dict().get(text).map_or(text, String::as_str)
+    lookup_ru(text).unwrap_or(text)
 }
 
 /// Returns the Russian translation for `text` regardless of current locale (used by dual-language search).
@@ -33,7 +30,7 @@ pub(crate) fn tr_ru(text: &str) -> Option<&'static str> {
     if text.is_empty() {
         return None;
     }
-    dict().get(text).map(String::as_str)
+    lookup_ru(text)
 }
 
 /// Case-folds Unicode text and normalizes Russian `ё`/`е` for forgiving search matching.
@@ -70,15 +67,16 @@ pub(crate) fn tag_ru(tag: PluginTag) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{Kind, ListFieldKind};
     use super::*;
 
     #[test]
     fn plugins_ru_dictionary_covers_all_registry_strings() {
-        let dict = dict();
-        assert!(!dict.is_empty());
+        assert!(!RU_TABLE.is_empty());
+        assert!(RU_TABLE.windows(2).all(|pair| pair[0].0 < pair[1].0));
         let mut missing = Vec::new();
         let mut check = |s: &str| {
-            if !s.is_empty() && !dict.contains_key(s) {
+            if !s.is_empty() && lookup_ru(s).is_none() {
                 missing.push(s.to_owned());
             }
         };

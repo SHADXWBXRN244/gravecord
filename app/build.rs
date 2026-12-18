@@ -37,6 +37,7 @@ fn main() {
             .unwrap();
     }
     provenance();
+    plugins_ru_table();
     let target = std::env::var("TARGET").unwrap_or_default();
     if target.contains("windows-msvc") {
         println!("cargo:rustc-link-arg-bins=/STACK:8388608");
@@ -71,6 +72,26 @@ fn provenance() {
     write_if_changed(&out.join("commit.txt"), &commit);
     write_if_changed(&out.join("dirty.txt"), if dirty { "1" } else { "0" });
     write_if_changed(&out.join("build_date.txt"), &build_date);
+}
+
+/// Compiles `assets/i18n/plugins_ru.json` into a statically sorted `RU_TABLE` slice in `OUT_DIR`
+/// so Russian plugin translations stay in `.rdata` instead of allocating a runtime `HashMap<String, String>`.
+fn plugins_ru_table() {
+    println!("cargo:rerun-if-changed=assets/i18n/plugins_ru.json");
+    let raw = std::fs::read_to_string("assets/i18n/plugins_ru.json")
+        .expect("read app/assets/i18n/plugins_ru.json");
+    let clean = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let dict: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(clean).expect("parse app/assets/i18n/plugins_ru.json");
+    let mut out_src = String::with_capacity(clean.len() + 256);
+    out_src.push_str("static RU_TABLE: &[(&str, &str)] = &[\n");
+    for (k, v) in dict {
+        use std::fmt::Write as _;
+        let _ = writeln!(out_src, "    ({k:?}, {v:?}),");
+    }
+    out_src.push_str("];\n");
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    write_if_changed(&out.join("plugins_ru_table.rs"), &out_src);
 }
 
 /// Leaves an unchanged file alone, so its timestamp asks for no rebuild.

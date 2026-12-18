@@ -560,16 +560,30 @@ pub fn t(key: &str) -> &'static str {
 }
 
 fn leak_cached(locale: &'static str, key: &str, make: impl FnOnce() -> String) -> &'static str {
+    const MAX_LEAK_CACHED: usize = 2048;
     static CACHE: OnceLock<RwLock<HashMap<(&'static str, String), &'static str>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let id = (locale, key.to_owned());
-    if let Some(found) = cache.read().ok().and_then(|map| map.get(&id).copied()) {
-        return found;
+    if let Ok(map) = cache.read() {
+        if let Some(&found) = map.get(&id) {
+            return found;
+        }
+        if map.len() >= MAX_LEAK_CACHED {
+            return "";
+        }
     }
-    let made: &'static str = Box::leak(make().into_boxed_str());
     match cache.write() {
-        Ok(mut map) => map.entry(id).or_insert(made),
-        Err(_) => made,
+        Ok(mut map) => {
+            if let Some(&found) = map.get(&id) {
+                return found;
+            }
+            if map.len() >= MAX_LEAK_CACHED {
+                return "";
+            }
+            let made: &'static str = Box::leak(make().into_boxed_str());
+            *map.entry(id).or_insert(made)
+        }
+        Err(_) => "",
     }
 }
 
