@@ -295,7 +295,7 @@ pub(in crate::ui) const TERMS: &[(&str, &[&str])] = &[
     ("voice_microphone_test_setting", &["Microphone"]),
     (
         "voice_noise_suppression_setting",
-        &["Noise Suppression", "Krisp"],
+        &["Noise Suppression", "Krisp", "RNNoise"],
     ),
     (
         "voice_push_to_talk_keybind_setting",

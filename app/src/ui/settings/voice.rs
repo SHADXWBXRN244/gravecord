@@ -336,7 +336,7 @@ impl Stored {
             stored.echo = on;
         }
         if let Some(index) = get(NOISE_STORED).and_then(|value| value.as_u64()) {
-            stored.suppression = (index as usize).min(2);
+            stored.suppression = (index as usize).min(3);
         }
         if let Some(on) = bool_of(ROOM_ECHO_STORED) {
             stored.room_echo = on;
@@ -1328,7 +1328,7 @@ impl Root {
                 stored.advanced_voice_activity = on;
             }),
             PUSH_TO_TALK => stored.set_mode(on, |_| {}),
-            NOISE => stored.suppression = index.min(2),
+            NOISE => stored.suppression = index.min(3),
             ECHO => stored.echo = on,
             AGC => stored.agc = on,
             key if key == super::render::ROOM_ECHO_KEY => stored.room_echo = on,
@@ -1376,9 +1376,9 @@ impl Root {
                 .is_some_and(|open| open.page == Page::VoiceVideo)
     }
 
-    /// `getNoiseCancellation()`: DeepFilterNet is what suppresses noise, under the input profile's choice.
+    /// `getNoiseCancellation()`: neural noise suppression (DeepFilterNet or RNNoise) is active under the input profile's choice.
     pub(in crate::ui) fn noise_cancellation(&self) -> bool {
-        self.voice.stored.effective().suppression == 0
+        matches!(self.voice.stored.effective().suppression, 0 | 3)
     }
 
     /// The input profile decides, so the voice panel's switch is locked (`r` in the official popout).
@@ -1399,7 +1399,7 @@ impl Root {
     /// Not in the pinned client: the suppression select's index set directly (AltKrispSwitch's None,
     /// `plugin_hooks/alt_krisp_switch.rs`).
     pub(in crate::ui) fn set_noise_suppression_index(&mut self, index: usize) {
-        self.voice.stored.suppression = index;
+        self.voice.stored.suppression = index.min(3);
         self.voice_commit();
     }
 

@@ -40,6 +40,8 @@ pub enum Suppression {
     Standard,
     /// `NONE`.
     None,
+    /// Lightweight pure-Rust RNN denoiser (`nnnoiseless`, 48 kHz / 10 ms).
+    RnNoise,
 }
 
 impl Suppression {
@@ -48,12 +50,14 @@ impl Suppression {
             Suppression::DeepFilterNet => 0,
             Suppression::Standard => 1,
             Suppression::None => 2,
+            Suppression::RnNoise => 3,
         }
     }
     fn from_u8(value: u8) -> Self {
         match value {
             0 => Suppression::DeepFilterNet,
             1 => Suppression::Standard,
+            3 => Suppression::RnNoise,
             _ => Suppression::None,
         }
     }
@@ -914,6 +918,7 @@ impl Deep {
 pub(crate) struct Processor {
     webrtc: AudioProcessing,
     room: Option<crate::dereverb::Dereverb>,
+    rnnoise: Option<Box<nnnoiseless::DenoiseState<'static>>>,
     deep: Option<Deep>,
     /// WebRTC's AGC2, adaptive digital only, last in the chain.
     gain: Option<AudioProcessing>,
@@ -1017,6 +1022,7 @@ impl Processor {
         Self {
             webrtc: webrtc(Config::default()),
             room: None,
+            rnnoise: None,
             deep: None,
             gain: None,
             settings: None,
@@ -1060,6 +1066,13 @@ impl Processor {
         } else if self.room.is_none() {
             self.room = Some(crate::dereverb::Dereverb::new());
         }
+        if settings.suppression == Suppression::RnNoise {
+            if self.rnnoise.is_none() {
+                self.rnnoise = Some(nnnoiseless::DenoiseState::new());
+            }
+        } else {
+            self.rnnoise = None;
+        }
         if settings.suppression == Suppression::DeepFilterNet {
             if self.deep.is_none() {
                 self.deep = Deep::start();
@@ -1077,6 +1090,9 @@ impl Processor {
         self.webrtc.initialize(config, config, config, config);
         if self.room.is_some() {
             self.room = Some(crate::dereverb::Dereverb::new());
+        }
+        if self.rnnoise.is_some() {
+            self.rnnoise = Some(nnnoiseless::DenoiseState::new());
         }
         if let Some(deep) = &mut self.deep {
             deep.reset();
@@ -1133,6 +1149,14 @@ impl Processor {
             }
             if let Some(room) = &mut self.room {
                 room.block(block);
+            }
+            if let Some(rn) = &mut self.rnnoise {
+                let input: [f32; BLOCK] = std::array::from_fn(|i| block[i] * 32768.0);
+                let mut output = [0.0f32; BLOCK];
+                rn.process_frame(&mut output, &input);
+                for (dst, src) in block.iter_mut().zip(&output) {
+                    *dst = src / 32768.0;
+                }
             }
         }
         if let Some(deep) = &mut self.deep {
@@ -1588,5 +1612,46 @@ mod tests {
         prefs.set_suppression(Suppression::Standard);
         processor.capture(&mut frame, &prefs);
         assert!(processor.deep.is_none());
+    }
+
+    #[test]
+    fn rnnoise_suppresses_noise_without_starting_deepfilternet() {
+        let prefs = ProcessingPrefs::new();
+        prefs.set_suppression(Suppression::RnNoise);
+        prefs.set_echo_cancellation(false);
+        prefs.set_room_echo(false);
+        prefs.set_automatic_gain_control(false);
+
+        let mut processor = Processor::new();
+        let mut frame = [0.0f32; 960];
+        let mut input_energy = 0.0f64;
+        let mut output_energy = 0.0f64;
+        // Feed ~400 ms of steady white-ish pseudo noise at -30 dBFS.
+        let mut state = 0x1234_5678u32;
+        for hop in 0..20 {
+            for sample in &mut frame {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let rand_unit = ((state >> 9) as f32 / ((1u32 << 23) as f32)) * 2.0 - 1.0;
+                *sample = rand_unit * 0.03;
+            }
+            if hop >= 10 {
+                input_energy += frame.iter().map(|s| f64::from(*s) * f64::from(*s)).sum::<f64>();
+            }
+            processor.capture(&mut frame, &prefs);
+            assert!(processor.deep.is_none());
+            assert!(processor.rnnoise.is_some());
+            assert!(frame.iter().all(|s| s.is_finite() && (-1.0..=1.0).contains(s)));
+            if hop >= 10 {
+                output_energy += frame.iter().map(|s| f64::from(*s) * f64::from(*s)).sum::<f64>();
+            }
+        }
+        assert!(
+            output_energy < input_energy * 0.5,
+            "RNNoise should attenuate stationary noise: in={input_energy} out={output_energy}"
+        );
+
+        prefs.set_suppression(Suppression::Standard);
+        processor.capture(&mut frame, &prefs);
+        assert!(processor.rnnoise.is_none());
     }
 }
