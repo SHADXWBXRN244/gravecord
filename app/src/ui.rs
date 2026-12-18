@@ -19667,6 +19667,7 @@ impl Render for Root {
         let window_visible = memory_release::window_effectively_visible(window);
         motion::set_window_active(window.is_window_active());
         motion::set_window_visible(window_visible);
+        self.sync_shadowcord_memory_timer(window_visible, cx);
         dc_http::set_focused(window.is_window_active());
         self.video_note_window(window, cx);
         // Not in the pinned client: VoiceStats follows its own switch (`plugin_hooks/voice_stats.rs`).
@@ -22506,6 +22507,7 @@ pub fn bind_focus(root: &gpui::Entity<Root>, window: &mut Window, cx: &mut App) 
                 memory_release::next_focus_gen();
                 let was_occluded = memory_release::on_window_focused(window);
                 this.update_power_mode(cx);
+                this.sync_shadowcord_memory_timer(motion::window_visible(), cx);
                 this.flush_held_updates(cx);
                 if was_occluded {
                     cx.notify();
@@ -22538,6 +22540,9 @@ pub fn bind_focus(root: &gpui::Entity<Root>, window: &mut Window, cx: &mut App) 
                                 memory_release::on_window_unfocused(weak.clone(), window, cx)
                             })
                             .unwrap_or(false);
+                        let _ = weak.update(cx, |root, cx| {
+                            root.sync_shadowcord_memory_timer(motion::window_visible(), cx);
+                        });
                         if let Some(root) = weak.upgrade() {
                             root.update(cx, |this, cx| {
                                 this.update_power_mode(cx);

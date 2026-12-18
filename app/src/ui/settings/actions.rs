@@ -109,6 +109,8 @@ pub(in crate::ui) struct State {
     pub form: Option<super::account_dialogs::Form>,
     /// The Reveal links of the email and phone rows (`N_`, module 158935): the full value while set.
     pub panel: Option<super::account_panels::Panel>,
+    /// Live private working set readout and refresh timer for Settings > Shadowcord.
+    pub memory: super::tester::MemoryMonitor,
     /// The Family Center panel's tab: Activity 0, My Family 1, Settings 2.
     pub family_tab: usize,
     /// The Server Boost page's open FAQ item (one at a time).

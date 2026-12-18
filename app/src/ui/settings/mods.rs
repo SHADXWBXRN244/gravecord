@@ -635,6 +635,25 @@ impl Root {
             })
             .into_any_element(),
         );
+        if let Some(bytes) = self.settings_extra.memory.bytes {
+            sections.push(divider());
+            sections.push(heading(if ru { "Память" } else { "Memory" }));
+            sections.push(row(
+                if ru { "Потребление памяти" } else { "Memory in use" },
+                if ru {
+                    "Сколько оперативной памяти сейчас использует Shadowcord."
+                } else {
+                    "What Shadowcord is using right now."
+                },
+                div()
+                    .flex_none()
+                    .text_size(px(16.))
+                    .line_height(px(20.))
+                    .font_weight(FontWeight(500.))
+                    .text_color(color("--text-strong"))
+                    .child(super::tester::format_memory_mb(bytes)),
+            ));
+        }
         sections.push(divider());
         sections.push(heading(if ru { "Сообщество" } else { "Community" }));
         sections.push(

@@ -9,17 +9,46 @@
 use super::i18n::{is_ru, tr};
 use super::render::radio_dot;
 use super::{ButtonKind, button, color, divider};
-use crate::ui::Root;
+use crate::ui::{Root, motion};
 use crate::updater::{self, Channel, State};
 use gpui::{
     AnyElement, ClipboardItem, Context, FontWeight, InteractiveElement as _, MouseButton,
     SharedString, StatefulInteractiveElement as _, div, prelude::*, px, rgba,
 };
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// How often Settings > Shadowcord refreshes the process's private working set while visible.
+const MEMORY_REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 
 /// Where testers open an issue: the update repository's new-issue page (`updater::repository`).
 pub(crate) fn issues_url() -> String {
     format!("{}/issues/new", updater::repository().trim_end_matches('/'))
+}
+
+/// The repository's releases page ("All releases").
+pub(crate) fn releases_url() -> String {
+    format!("{}/releases", updater::repository().trim_end_matches('/'))
+}
+
+/// Live private working set sample and its cancellable 2-second refresh task.
+#[derive(Default)]
+pub(in crate::ui) struct MemoryMonitor {
+    pub(in crate::ui) bytes: Option<u64>,
+    task: Option<gpui::Task<()>>,
+}
+
+impl MemoryMonitor {
+    /// Drops any running refresh task immediately so no timer remains after leaving the page or hiding the window.
+    pub(in crate::ui) fn stop(&mut self) {
+        self.task = None;
+    }
+}
+
+/// Formats private working set bytes as rounded MiB ("214 MB"), matching Task Manager's MB units.
+pub(crate) fn format_memory_mb(bytes: u64) -> String {
+    let mb = bytes.saturating_add(1 << 19) >> 20;
+    format!("{mb} MB")
 }
 
 /// Where testers can contact the maintainer with bug reports and logs in Telegram.
@@ -299,6 +328,61 @@ fn reveal(path: &Path, cx: &mut gpui::App) {
 }
 
 impl Root {
+    /// Whether the Shadowcord overview page (`Page::Mods`) is open and the window is visible so memory refreshes.
+    pub(in crate::ui) fn shadowcord_memory_active(&self, window_visible: bool) -> bool {
+        self.settings
+            .as_ref()
+            .is_some_and(|open| open.page == super::Page::Mods)
+            && window_visible
+    }
+
+    /// Starts or cancels the 2-second private working set refresh task based on page and window visibility.
+    pub(in crate::ui) fn sync_shadowcord_memory_timer(
+        &mut self,
+        window_visible: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.shadowcord_memory_active(window_visible) {
+            self.settings_extra.memory.stop();
+            return;
+        }
+        if self.settings_extra.memory.task.is_some() {
+            return;
+        }
+        let sample = crate::mem_report::private_working_set();
+        self.settings_extra.memory.bytes = sample;
+        if sample.is_none() {
+            return;
+        }
+        let task = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(MEMORY_REFRESH_INTERVAL)
+                    .await;
+                let next = crate::mem_report::private_working_set();
+                let keep = this
+                    .update(cx, |this, cx| {
+                        if !this.shadowcord_memory_active(motion::window_visible()) {
+                            this.settings_extra.memory.stop();
+                            return false;
+                        }
+                        let prev_text = this.settings_extra.memory.bytes.map(format_memory_mb);
+                        let next_text = next.map(format_memory_mb);
+                        this.settings_extra.memory.bytes = next;
+                        if prev_text != next_text {
+                            cx.notify();
+                        }
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep {
+                    break;
+                }
+            }
+        });
+        self.settings_extra.memory.task = Some(task);
+    }
+
     pub(super) fn updates_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let state = updater::state();
         let status = updater::status();
@@ -400,7 +484,7 @@ impl Root {
                 }
             )
         };
-        vec![
+        let mut sections = vec![
             heading(tr("Updates", "Обновления")),
             div()
                 .flex()
@@ -409,6 +493,97 @@ impl Root {
                 .child(version)
                 .child(row(title, description, actions))
                 .into_any_element(),
+        ];
+
+        let current = updater::current_version();
+        if let Some((notes_heading, bullets)) =
+            updater::notes::notes_for_display(&current, &state, status.release_notes.as_ref())
+        {
+            let localized_heading = if is_ru() {
+                if notes_heading == "New in this version" {
+                    "Новое в этой версии".to_owned()
+                } else if let Some(next) = notes_heading.strip_prefix("New in ") {
+                    format!("Новое в {next}")
+                } else {
+                    notes_heading
+                }
+            } else {
+                notes_heading
+            };
+            let all_releases = div()
+                .id("updates-all-releases")
+                .flex_none()
+                .rounded(px(4.))
+                .cursor_pointer()
+                .text_size(px(14.))
+                .line_height(px(18.))
+                .font_weight(FontWeight(500.))
+                .text_color(color("--text-link"))
+                .when(self.underline_links(), |link| link.underline())
+                .hover(|s| s.underline())
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.settings_open_url(&releases_url(), cx);
+                }))
+                .child(tr("All releases", "Все релизы"));
+
+            sections.push(divider());
+            sections.push(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_baseline()
+                            .justify_between()
+                            .gap(px(12.))
+                            .child(
+                                div()
+                                    .text_size(px(18.))
+                                    .line_height(px(24.))
+                                    .font_weight(FontWeight(600.))
+                                    .text_color(color("--text-strong"))
+                                    .child(localized_heading),
+                            )
+                            .child(all_releases),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.))
+                            .children(bullets.into_iter().map(|item| {
+                                div()
+                                    .flex()
+                                    .items_start()
+                                    .gap(px(10.))
+                                    .pl(px(4.))
+                                    .child(
+                                        div()
+                                            .mt(px(7.))
+                                            .size(px(5.))
+                                            .rounded_full()
+                                            .flex_none()
+                                            .bg(color("--text-subtle")),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w(px(0.))
+                                            .text_size(px(14.))
+                                            .line_height(px(20.))
+                                            .text_color(color("--text-default"))
+                                            .child(SharedString::from(item)),
+                                    )
+                            })),
+                    )
+                    .into_any_element(),
+            );
+        }
+
+        sections.extend([
             divider(),
             heading(tr("Channel", "Канал обновлений")),
             div()
@@ -432,7 +607,8 @@ impl Root {
                 ))
                 .child(div().pt(px(8.)).child(subtle(feed)))
                 .into_any_element(),
-        ]
+        ]);
+        sections
     }
 
     pub(super) fn report_bug_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -508,6 +684,33 @@ impl Root {
                     ),
             )
             .into_any_element();
+        // The whole version and commit: a report has to say which build it is about.
+        let build = format!(
+            "{} ({})",
+            updater::current_version(),
+            crate::provenance::short()
+        );
+        let copied = build.clone();
+        let version = row(
+            tr("Version", "Версия"),
+            build,
+            vec![
+                pressable(
+                    "report-copy-version",
+                    tr("Copy", "Копировать"),
+                    ButtonKind::Secondary,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+                    this.put_app_toast(
+                        tr("Copied!", "Скопировано!").to_owned(),
+                        true,
+                        cx,
+                    );
+                }))
+                .into_any_element(),
+            ],
+        );
         let files: Vec<AnyElement> = report_files()
             .into_iter()
             .enumerate()
@@ -583,6 +786,7 @@ impl Root {
                 .flex()
                 .flex_col()
                 .gap(px(24.))
+                .child(version)
                 .children(files)
                 .children(keep)
                 .into_any_element(),
@@ -943,5 +1147,16 @@ fn set_keep_log(on: bool) {
         }
     } else {
         crate::logging::stop_tester_file();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memory_formatting_uses_rounded_mb() {
+        assert_eq!(format_memory_mb(214 * (1 << 20)), "214 MB");
+        assert_eq!(format_memory_mb(214 * (1 << 20) + 600_000), "215 MB");
     }
 }

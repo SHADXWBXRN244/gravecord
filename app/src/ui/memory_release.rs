@@ -537,6 +537,7 @@ fn apply_occlusion_transition(root: &Entity<Root>, occluded: bool, cx: &mut App)
         HIDDEN_AT.set(Some(Instant::now()));
         let game_running = root.update(cx, |root, cx| {
             root.update_power_mode(cx);
+            root.sync_shadowcord_memory_timer(super::motion::window_visible(), cx);
             root.release_memory(Hidden, cx);
             root.game_mode_active()
         });
@@ -552,6 +553,7 @@ fn apply_occlusion_transition(root: &Entity<Root>, occluded: bool, cx: &mut App)
         }
         root.update(cx, |root, cx| {
             root.update_power_mode(cx);
+            root.sync_shadowcord_memory_timer(super::motion::window_visible(), cx);
             if !occluded && SHOWN.get() {
                 cx.notify();
             }
@@ -673,6 +675,10 @@ pub(crate) fn on_window_unfocused(weak: WeakEntity<Root>, window: &Window, cx: &
                             if let Some(root) = weak.upgrade() {
                                 root.update(cx, |root, cx| {
                                     root.update_power_mode(cx);
+                                    root.sync_shadowcord_memory_timer(
+                                        super::motion::window_visible(),
+                                        cx,
+                                    );
                                     if SHOWN.get() {
                                         cx.notify();
                                     }
@@ -844,6 +850,7 @@ pub(crate) fn watch_window(root: &Entity<Root>, window: &mut Window) {
                 if visible {
                     root.update_power_mode(cx);
                 }
+                root.sync_shadowcord_memory_timer(super::motion::window_visible(), cx);
                 if should_notify_on_visibility(was_shown, visibility) || became_unoccluded {
                     cx.notify();
                 }

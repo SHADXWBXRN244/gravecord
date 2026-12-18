@@ -33,6 +33,7 @@
 
 use crate::net::Update;
 use anyhow::{Context, Result, bail};
+use notes::ReleaseNotes;
 use reqwest::Url;
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
@@ -152,6 +153,7 @@ pub fn set_channel(channel: Channel) {
         launch::forget_staged(&dir.join("update"));
     }
     set_state(State::NotAvailable);
+    set_status(|status| status.release_notes = None);
     let capture = crate::storage::is_capture_run();
     CHECK_REQUESTS.request_or_recheck(capture, state().allows_check());
 }
@@ -169,6 +171,26 @@ impl Version {
     /// A tester build's version: `x.y.z-nightly.N`.
     pub fn is_nightly(&self) -> bool {
         self.pre.first().is_some_and(|part| part == "nightly")
+    }
+
+    /// The `major.minor.patch` core without any pre-release suffix.
+    pub fn core_string(&self) -> String {
+        format!("{}.{}.{}", self.core[0], self.core[1], self.core[2])
+    }
+
+    /// Date `(year, month, day)` from a nightly version's `YYYYMMDD...` timestamp identifier, if present.
+    pub fn nightly_stamp_date(&self) -> Option<(i32, u32, u32)> {
+        if !self.is_nightly() {
+            return None;
+        }
+        let stamp = self.pre.get(1)?;
+        if stamp.len() < 8 || !stamp.as_bytes()[..8].iter().all(u8::is_ascii_digit) {
+            return None;
+        }
+        let year = stamp[0..4].parse().ok()?;
+        let month = stamp[4..6].parse().ok()?;
+        let day = stamp[6..8].parse().ok()?;
+        Some((year, month, day))
     }
 
     pub fn parse(text: &str) -> Result<Self> {
@@ -370,6 +392,8 @@ pub struct Manifest {
     pub prerelease: bool,
     /// For an AppImage, its control file and signed manifest.
     pub appimage: Option<AppImageAssets>,
+    /// The release's markdown body from the GitHub API answer, if present.
+    pub body: Option<String>,
 }
 
 fn decode_hash(text: &str) -> Result<[u8; 32]> {
@@ -407,6 +431,7 @@ impl Manifest {
             bail!("the release is a draft");
         }
         let prerelease = raw["prerelease"].as_bool().unwrap_or(false);
+        let body = raw["body"].as_str().map(str::to_owned);
         let version = raw["tag_name"]
             .as_str()
             .and_then(|tag| Version::parse(tag).ok())
@@ -493,6 +518,7 @@ impl Manifest {
             sha256,
             prerelease,
             appimage,
+            body,
         })
     }
 }
@@ -689,6 +715,38 @@ async fn fetch_feed_bytes(
     Ok(Some(body))
 }
 
+/// Fetches and parses the feed's release manifest, falling back to `update-feed.json` if GitHub API rate-limits
+/// with 403 or 429. 404 and 410 return `Ok(None)`.
+async fn fetch_release_with_fallback(
+    client: &reqwest::Client,
+    feed: &Url,
+    fallback: Option<&Url>,
+    policy: Policy,
+    kind: Asset,
+) -> Result<Option<Manifest>> {
+    let primary = fetch_feed_bytes(client, feed, true).await;
+    let (body, source_url) = match primary {
+        Ok(Some(body)) => (body, feed),
+        Ok(None) => return Ok(None),
+        Err(error)
+            if error.downcast_ref::<HttpStatusError>().is_some_and(|http| {
+                http.0 == reqwest::StatusCode::FORBIDDEN
+                    || http.0 == reqwest::StatusCode::TOO_MANY_REQUESTS
+            }) =>
+        {
+            let Some(fallback_url) = fallback else {
+                return Err(error);
+            };
+            match fetch_feed_bytes(client, fallback_url, false).await {
+                Ok(Some(body)) => (body, fallback_url),
+                Ok(None) | Err(_) => return Err(error),
+            }
+        }
+        Err(error) => return Err(error),
+    };
+    Ok(Some(Manifest::parse_for(&body, source_url, policy, kind)?))
+}
+
 /// [`check`] with the channel's own rule for what counts as an offer ([`is_offer`]).
 pub async fn check_offer(
     client: &reqwest::Client,
@@ -716,27 +774,10 @@ async fn check_offer_with_fallback(
     kind: Asset,
     accept: &(dyn Fn(&Version) -> bool + Sync),
 ) -> Result<Check> {
-    let primary = fetch_feed_bytes(client, feed, true).await;
-    let (body, source_url) = match primary {
-        Ok(Some(body)) => (body, feed),
-        Ok(None) => return Ok(Check::NoUpdate),
-        Err(error)
-            if error.downcast_ref::<HttpStatusError>().is_some_and(|http| {
-                http.0 == reqwest::StatusCode::FORBIDDEN
-                    || http.0 == reqwest::StatusCode::TOO_MANY_REQUESTS
-            }) =>
-        {
-            let Some(fallback_url) = fallback else {
-                return Err(error);
-            };
-            match fetch_feed_bytes(client, fallback_url, false).await {
-                Ok(Some(body)) => (body, fallback_url),
-                Ok(None) | Err(_) => return Err(error),
-            }
-        }
-        Err(error) => return Err(error),
+    let Some(manifest) = fetch_release_with_fallback(client, feed, fallback, policy, kind).await?
+    else {
+        return Ok(Check::NoUpdate);
     };
-    let manifest = Manifest::parse_for(&body, source_url, policy, kind)?;
     Ok(if accept(&manifest.version) {
         Check::Available(Box::new(manifest))
     } else {
@@ -1414,6 +1455,8 @@ pub struct Status {
     pub progress: Option<(u64, u64)>,
     /// This copy was not started from an install, so nothing here could apply an update.
     pub not_installed: bool,
+    /// Release notes from the last release answer on this channel.
+    pub release_notes: Option<ReleaseNotes>,
 }
 
 static STATUS: Mutex<Status> = Mutex::new(Status {
@@ -1422,6 +1465,7 @@ static STATUS: Mutex<Status> = Mutex::new(Status {
     error: None,
     progress: None,
     not_installed: false,
+    release_notes: None,
 });
 
 pub fn status() -> Status {
@@ -1669,21 +1713,39 @@ async fn cycle() -> Result<()> {
         kind,
         running: running.as_deref(),
     };
-    let found = refresh(
+    let record_notes = |manifest: &Manifest| {
+        let Some(body) = manifest.body.as_ref().filter(|text| !text.trim().is_empty()) else {
+            return;
+        };
+        if let Some(staged) = staged.as_ref()
+            && manifest.version != staged.manifest.version
+        {
+            return;
+        }
+        let notes = ReleaseNotes {
+            version: manifest.version.clone(),
+            body: body.clone(),
+        };
+        set_status(|status| status.release_notes = Some(notes));
+    };
+    let found = refresh_with_notes(
         &source,
         &current,
         channel,
         staged.as_ref(),
-        &|_| false,
-        &|manifest| {
-            // A staged setup keeps the "ready" state, and with it the button, while its successor downloads.
-            if staged.is_none() {
-                set_state(State::Downloading {
-                    version: manifest.version.to_string(),
-                });
-            }
+        RefreshHooks {
+            refuse: &|_| false,
+            on_release: &record_notes,
+            begin: &|manifest| {
+                // A staged setup keeps the "ready" state, and with it the button, while its successor downloads.
+                if staged.is_none() {
+                    set_state(State::Downloading {
+                        version: manifest.version.to_string(),
+                    });
+                }
+            },
+            progress: &report_progress,
         },
-        &report_progress,
     )
     .await?;
     let Some(ready) = found else {
@@ -1697,7 +1759,19 @@ async fn cycle() -> Result<()> {
     if kind == Asset::Setup {
         launch::record_staged(&dir, &ready, channel);
     }
+    let ready_notes = ready
+        .manifest
+        .body
+        .as_ref()
+        .filter(|text| !text.trim().is_empty())
+        .map(|body| ReleaseNotes {
+            version: ready.manifest.version.clone(),
+            body: body.clone(),
+        });
     let version = install_staged(&READY, &dir, ready);
+    if let Some(notes) = ready_notes {
+        set_status(|status| status.release_notes = Some(notes));
+    }
     set_state(State::Ready { version });
     Ok(())
 }
@@ -1763,10 +1837,16 @@ fn offer_rule(
     }
 }
 
-/// Checks the feed and, for an acceptable version that `refuse` does not turn down, downloads and verifies it
-/// ([`fetch_verified`]). `begin` runs just before the download. The staged setup is deleted only after its successor is complete and verified; until then
-/// it stays, so a failed or interrupted download never costs the update already waiting. Everything else in the
-/// folder is removed. `None` means nothing newer was offered.
+/// Callbacks observed by [`refresh_with_notes`] during one check/download cycle.
+struct RefreshHooks<'a> {
+    refuse: &'a (dyn Fn(&Version) -> bool + Sync),
+    on_release: &'a dyn Fn(&Manifest),
+    begin: &'a dyn Fn(&Manifest),
+    progress: &'a dyn Fn(u64, u64),
+}
+
+/// [`refresh_with_notes`] without the release notes.
+#[cfg_attr(not(test), allow(dead_code))]
 async fn refresh(
     source: &Source<'_>,
     current: &Version,
@@ -1776,11 +1856,58 @@ async fn refresh(
     begin: &dyn Fn(&Manifest),
     progress: &dyn Fn(u64, u64),
 ) -> Result<Option<Ready>> {
+    refresh_with_notes(
+        source,
+        current,
+        channel,
+        staged,
+        RefreshHooks {
+            refuse,
+            on_release: &|_| {},
+            begin,
+            progress,
+        },
+    )
+    .await
+}
+
+/// Checks the feed, notifies `hooks.on_release` with the parsed release manifest even when nothing newer is offered,
+/// and for an acceptable version that `hooks.refuse` does not turn down, downloads and verifies it
+/// ([`fetch_verified`]). `hooks.begin` runs just before the download. The staged setup is deleted only after its
+/// successor is complete and verified; until then it stays, so a failed or interrupted download never costs the update
+/// already waiting. Everything else in the folder is removed. `None` means nothing newer was offered.
+async fn refresh_with_notes(
+    source: &Source<'_>,
+    current: &Version,
+    channel: Channel,
+    staged: Option<&Ready>,
+    hooks: RefreshHooks<'_>,
+) -> Result<Option<Ready>> {
     let staged_version = staged.map(|ready| &ready.manifest.version);
-    let accept = |offered: &Version| {
-        offer_rule(current, channel, staged_version, offered) && !refuse(offered)
+    let fallback = fallback_feed_for(source.feed);
+    let manifest = fetch_release_with_fallback(
+        source.client,
+        source.feed,
+        fallback.as_ref(),
+        source.policy,
+        source.kind,
+    )
+    .await?;
+    let found = match manifest {
+        Some(manifest) => {
+            if !(channel == Channel::Stable && manifest.prerelease) {
+                (hooks.on_release)(&manifest);
+            }
+            if offer_rule(current, channel, staged_version, &manifest.version)
+                && !(hooks.refuse)(&manifest.version)
+            {
+                Check::Available(Box::new(manifest))
+            } else {
+                Check::NoUpdate
+            }
+        }
+        None => Check::NoUpdate,
     };
-    let found = check_offer(source.client, source.feed, source.policy, source.kind, &accept).await?;
     tracing::debug!(
         channel = channel.key(),
         current = %current,
@@ -1814,7 +1941,7 @@ async fn refresh(
         PathBuf::from(format!("{}.zsync-tmp", wanted.display())),
     ]);
     sweep(source.dir, &keep);
-    begin(&manifest);
+    (hooks.begin)(&manifest);
     let path = match (source.kind, source.running) {
         #[cfg(target_os = "linux")]
         (Asset::AppImage, Some(running)) => {
@@ -1824,7 +1951,7 @@ async fn refresh(
                 source.dir,
                 source.public_key,
                 running,
-                progress,
+                hooks.progress,
             )
             .await?
         }
@@ -1838,7 +1965,7 @@ async fn refresh(
                 &manifest,
                 source.dir,
                 source.public_key,
-                progress,
+                hooks.progress,
             )
             .await?
         }
@@ -2117,6 +2244,7 @@ fn relaunch_when_closed(appimage: &Path) -> std::io::Result<()> {
 }
 
 pub mod launch;
+pub mod notes;
 
 #[cfg(test)]
 mod tests;
