@@ -3,6 +3,10 @@
 // platform-neutral parts that only they call go unused.
 #![cfg_attr(not(windows), allow(dead_code))]
 
+#[cfg(all(not(feature = "capture"), not(target_os = "android")))]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod autostart;
 mod bidi;
 mod branding;

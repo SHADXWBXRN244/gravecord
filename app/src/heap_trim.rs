@@ -40,6 +40,7 @@ pub(crate) fn start() {
                     // An early `wake` ends the wait; a spurious wake-up only trims sooner.
                     std::thread::park_timeout(INTERVAL);
                     let started = std::time::Instant::now();
+                    collect_current_thread();
                     windows_impl::optimize_heaps();
                     let us = started.elapsed().as_micros() as u64;
                     CALLS.fetch_add(1, Ordering::Relaxed);
@@ -50,6 +51,15 @@ pub(crate) fn start() {
         if let Ok(handle) = spawned {
             let _ = THREAD.set(handle.thread().clone());
         }
+    }
+}
+
+/// Softly returns freed thread-local pages to the allocator/OS on the calling thread.
+/// Because mimalloc heaps are thread-local, callers on the main UI thread should invoke this after UI trims.
+pub(crate) fn collect_current_thread() {
+    #[cfg(all(not(feature = "capture"), not(target_os = "android")))]
+    unsafe {
+        libmimalloc_sys::mi_collect(false);
     }
 }
 
