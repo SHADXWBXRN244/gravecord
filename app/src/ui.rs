@@ -23021,6 +23021,7 @@ impl Root {
         };
         let card = div()
             .id("gift-coachmark-popover")
+            .block_mouse_except_scroll()
             .w(px(300.))
             .p(px(16.))
             .rounded(px(12.))
