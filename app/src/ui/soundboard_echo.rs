@@ -865,6 +865,7 @@ impl Root {
                 };
 
                 div()
+                    .block_mouse_except_scroll()
                     .w(px(288.))
                     .mb(px(6.))
                     .rounded(px(16.))
@@ -912,6 +913,7 @@ impl Root {
             let expired = entry.expired;
             let pill_body = div()
                 .id(SharedString::from(format!("soundboard-echo-pill-{sid}")))
+                .debug_selector(|| format!("soundboard-echo-pill-{sid}"))
                 .h(px(36.))
                 .px(px(10.))
                 .rounded(px(10.))
@@ -1012,6 +1014,8 @@ impl Root {
             stack = stack.child(
                 div().flex().flex_col().items_end().children(popout).child(
                     div()
+                        // The row floats over the chat and the member list; a click on it stays here.
+                        .block_mouse_except_scroll()
                         .flex()
                         .items_center()
                         .gap(px(8.))
@@ -1024,6 +1028,10 @@ impl Root {
         Some(stack.into_any_element())
     }
 }
+
+#[cfg(all(test, feature = "capture"))]
+#[path = "soundboard_echo/window_tests.rs"]
+mod window_tests;
 
 #[cfg(test)]
 mod tests {
