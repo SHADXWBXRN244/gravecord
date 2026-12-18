@@ -685,9 +685,20 @@ pub(super) fn mask_email(email: &str) -> String {
     }
 }
 
-/// `G7zwOk`: "{count} device" or "{count} devices".
+/// `G7zwOk`: "{count} device" or "{count} devices" (RU/EN pluralization).
 fn devices(count: usize) -> String {
-    format!("{count} {}", if count == 1 { "device" } else { "devices" })
+    if i18n::is_ru() {
+        let word = match (count % 10, count % 100) {
+            (1, 11) => "устройств",
+            (1, _) => "устройство",
+            (2..=4, 12..=14) => "устройств",
+            (2..=4, _) => "устройства",
+            _ => "устройств",
+        };
+        format!("{count} {word}")
+    } else {
+        format!("{count} {}", if count == 1 { "device" } else { "devices" })
+    }
 }
 
 /// The add-game popout's buttons (module 158935 `fv`): the settings button, secondary or primary.

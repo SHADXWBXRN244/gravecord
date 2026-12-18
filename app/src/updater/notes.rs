@@ -131,7 +131,10 @@ pub fn extract_bullets(body: &str, nightly: bool) -> Vec<String> {
                 if in_changes {
                     break;
                 }
-                if heading.eq_ignore_ascii_case("changes in this build") {
+                if heading.eq_ignore_ascii_case("changes in this build")
+                    || heading == "Изменения / Changes"
+                    || heading.eq_ignore_ascii_case("changes")
+                {
                     in_changes = true;
                 }
                 continue;
@@ -685,5 +688,14 @@ Summary paragraph.
 
         // Waiting newer version, but notes still belong to old running version -> hidden.
         assert_eq!(notes_for_display(&running, &ready, Some(&same)), None);
+    }
+
+    #[test]
+    fn nightly_accepts_bilingual_changes_heading() {
+        let body = "> **Важно:** note\n\n### Изменения / Changes\n- fix(ui): wrap text\n- feat(tray): restart\n";
+        assert_eq!(
+            extract_bullets(body, true),
+            vec!["fix(ui): wrap text", "feat(tray): restart"]
+        );
     }
 }

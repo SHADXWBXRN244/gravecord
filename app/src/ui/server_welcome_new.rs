@@ -420,7 +420,9 @@ impl Root {
                 .child(icon("checkmark_large", 16., "--white"))
                 .into_any_element()
         } else {
-            icon("overlay_chevron_small_right", 24., "--icon-muted").into_any_element()
+            icon("overlay_chevron_small_right", 24., "--icon-muted")
+                .flex_none()
+                .into_any_element()
         };
         div()
             .id(SharedString::from(format!("new-server-step-{}", step.id())))
@@ -443,7 +445,8 @@ impl Root {
             .child(div().flex_none().opacity(faded).child(picture))
             .child(
                 div()
-                    .flex_grow(1.)
+                    .flex_1()
+                    .min_w(px(0.))
                     .ml(px(12.))
                     .mr(px(16.))
                     .opacity(faded)
