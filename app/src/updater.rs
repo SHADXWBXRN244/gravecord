@@ -173,26 +173,6 @@ impl Version {
         self.pre.first().is_some_and(|part| part == "nightly")
     }
 
-    /// The `major.minor.patch` core without any pre-release suffix.
-    pub fn core_string(&self) -> String {
-        format!("{}.{}.{}", self.core[0], self.core[1], self.core[2])
-    }
-
-    /// Date `(year, month, day)` from a nightly version's `YYYYMMDD...` timestamp identifier, if present.
-    pub fn nightly_stamp_date(&self) -> Option<(i32, u32, u32)> {
-        if !self.is_nightly() {
-            return None;
-        }
-        let stamp = self.pre.get(1)?;
-        if stamp.len() < 8 || !stamp.as_bytes()[..8].iter().all(u8::is_ascii_digit) {
-            return None;
-        }
-        let year = stamp[0..4].parse().ok()?;
-        let month = stamp[4..6].parse().ok()?;
-        let day = stamp[6..8].parse().ok()?;
-        Some((year, month, day))
-    }
-
     pub fn parse(text: &str) -> Result<Self> {
         let text = text.trim();
         let text = text.strip_prefix('v').unwrap_or(text);
