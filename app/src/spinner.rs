@@ -788,4 +788,68 @@ mod cache_tests {
         println!("splash frames={n} raw={raw} kept={encoded} load={load:?} unpack_loop={decode:?}");
         assert!(encoded < raw / 2);
     }
+
+    #[test]
+    fn shadowcord_clip_frames_have_no_detached_artifacts() {
+        let clip = shadowcord_clip().expect("embedded spinner.webp decodes");
+        let len = clip.len();
+        assert_eq!(len, SPINNER_FRAMES);
+        let mut visited = vec![0u32; (SPINNER_SIZE * SPINNER_SIZE) as usize];
+        let mut stack = Vec::with_capacity(65_536);
+        let mut stamp = 0u32;
+
+        for idx in 0..len {
+            let img = clip.bgra(idx).expect("frame decodes");
+            let (w, h) = img.dimensions();
+            assert_eq!((w, h), (SPINNER_SIZE, SPINNER_SIZE));
+            let raw = img.as_raw();
+            let stride = w as usize;
+            stamp += 1;
+            let mut components: Vec<(usize, u32, u32, u32, u32)> = Vec::new();
+
+            for y in 0..h as usize {
+                for x in 0..stride {
+                    let pos = y * stride + x;
+                    if visited[pos] == stamp || raw[pos * 4 + 3] <= 15 {
+                        continue;
+                    }
+                    visited[pos] = stamp;
+                    stack.push((x, y));
+                    let mut count = 0usize;
+                    let (mut min_x, mut min_y, mut max_x, mut max_y) =
+                        (x as u32, y as u32, x as u32, y as u32);
+                    while let Some((cx, cy)) = stack.pop() {
+                        count += 1;
+                        min_x = min_x.min(cx as u32);
+                        min_y = min_y.min(cy as u32);
+                        max_x = max_x.max(cx as u32);
+                        max_y = max_y.max(cy as u32);
+                        let neighbors = [
+                            (cx.wrapping_sub(1), cy, cx > 0),
+                            (cx + 1, cy, cx + 1 < stride),
+                            (cx, cy.wrapping_sub(1), cy > 0),
+                            (cx, cy + 1, cy + 1 < h as usize),
+                        ];
+                        for (nx, ny, in_bounds) in neighbors {
+                            if !in_bounds {
+                                continue;
+                            }
+                            let npos = ny * stride + nx;
+                            if visited[npos] != stamp && raw[npos * 4 + 3] > 15 {
+                                visited[npos] = stamp;
+                                stack.push((nx, ny));
+                            }
+                        }
+                    }
+                    components.push((count, min_x, min_y, max_x, max_y));
+                }
+            }
+
+            assert_eq!(
+                components.len(),
+                1,
+                "frame {idx} has detached alpha components (>1): {components:?}"
+            );
+        }
+    }
 }
