@@ -1030,12 +1030,28 @@ impl Root {
             self.release_idle_paused_videos(true, cx);
             dc_media::trim_scratch();
             crate::themes::release_store_thumbs();
+            if self.settings.is_none() || matches!(reason, HiddenAgain | Critical) {
+                crate::themes::release_store_catalog();
+            }
+            if matches!(reason, HiddenAgain | Critical) || self.texts.len() > 8 {
+                self.texts.clear();
+                self.texts.shrink_to_fit();
+                self.text_bytes_left.clear();
+                self.text_bytes_left.shrink_to_fit();
+            }
             super::name_styles::sweep_idle(cx);
             if self.row_heights.capacity() > 512 && self.row_heights.len() * 4 < self.row_heights.capacity() {
                 self.row_heights.shrink_to_fit();
             }
             if matches!(reason, HiddenAgain | Critical) {
                 crate::themes::release_backdrop_cache();
+                {
+                    let mut backdrops = self.voice_backdrops.borrow_mut();
+                    if !backdrops.is_empty() {
+                        backdrops.clear();
+                        backdrops.shrink_to_fit();
+                    }
+                }
                 {
                     let mut gen_imgs = self.generated_images.borrow_mut();
                     if !gen_imgs.is_empty() {

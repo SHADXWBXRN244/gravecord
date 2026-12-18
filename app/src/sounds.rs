@@ -18,7 +18,8 @@ use crate::storage;
 use dc_state::experiments::Assignments;
 use dc_voice::sound::{Decoded, Handle, Output};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
+use std::hash::Hash;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Once, OnceLock};
 use tracing::{debug, warn};
@@ -369,9 +370,68 @@ pub fn set_switch(key: &str, on: bool) -> bool {
 
 // ----- playing -----
 
-fn cache() -> &'static Mutex<HashMap<&'static str, Arc<Decoded>>> {
-    static CACHE: OnceLock<Mutex<HashMap<&'static str, Arc<Decoded>>>> = OnceLock::new();
-    CACHE.get_or_init(Mutex::default)
+const MAX_DECODED_SOUNDS: usize = 16;
+const MAX_EXTERNAL_SOUNDS: usize = 12;
+
+struct BoundedSoundCache<K> {
+    map: HashMap<K, Arc<Decoded>>,
+    order: VecDeque<K>,
+    cap: usize,
+}
+
+impl<K: Eq + Hash + Clone> BoundedSoundCache<K> {
+    fn with_cap(cap: usize) -> Self {
+        Self {
+            map: HashMap::new(),
+            order: VecDeque::new(),
+            cap,
+        }
+    }
+
+    fn get<Q: ?Sized + Eq + Hash>(&self, key: &Q) -> Option<Arc<Decoded>>
+    where
+        K: std::borrow::Borrow<Q>,
+    {
+        self.map.get(key).cloned()
+    }
+
+    fn contains_key<Q: ?Sized + Eq + Hash>(&self, key: &Q) -> bool
+    where
+        K: std::borrow::Borrow<Q>,
+    {
+        self.map.contains_key(key)
+    }
+
+    fn insert(&mut self, key: K, decoded: Arc<Decoded>) {
+        if self.map.contains_key(&key) {
+            self.order.retain(|existing| existing != &key);
+            self.order.push_back(key.clone());
+            self.map.insert(key, decoded);
+            return;
+        }
+        while self.map.len() >= self.cap {
+            let Some(evict) = self.order.pop_front() else {
+                break;
+            };
+            self.map.remove(&evict);
+        }
+        self.order.push_back(key.clone());
+        self.map.insert(key, decoded);
+    }
+
+    fn clear(&mut self) {
+        if !self.map.is_empty() {
+            self.map.clear();
+            self.map.shrink_to_fit();
+            self.order.clear();
+            self.order.shrink_to_fit();
+        }
+    }
+}
+
+fn cache() -> &'static Mutex<BoundedSoundCache<&'static str>> {
+    static CACHE: OnceLock<Mutex<BoundedSoundCache<&'static str>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(BoundedSoundCache::with_cap(MAX_DECODED_SOUNDS)))
 }
 
 /// What a capture run would have played, newest last.
@@ -402,17 +462,14 @@ fn streamer_sounds_disabled() -> bool {
             .unwrap_or(true)
 }
 
-fn external_cache() -> &'static Mutex<HashMap<String, Arc<Decoded>>> {
-    static EXT_CACHE: OnceLock<Mutex<HashMap<String, Arc<Decoded>>>> = OnceLock::new();
-    EXT_CACHE.get_or_init(Mutex::default)
+fn external_cache() -> &'static Mutex<BoundedSoundCache<String>> {
+    static EXT_CACHE: OnceLock<Mutex<BoundedSoundCache<String>>> = OnceLock::new();
+    EXT_CACHE.get_or_init(|| Mutex::new(BoundedSoundCache::with_cap(MAX_EXTERNAL_SOUNDS)))
 }
 
 pub(crate) fn clear_external_cache() {
-    if let Ok(mut cache) = external_cache().lock()
-        && !cache.is_empty()
-    {
+    if let Ok(mut cache) = external_cache().lock() {
         cache.clear();
-        cache.shrink_to_fit();
     }
 }
 
@@ -469,7 +526,7 @@ pub(crate) fn load_external_cached(cache_name: &str, url: &str) -> Result<Arc<De
     if let Some(decoded) = external_cache()
         .lock()
         .ok()
-        .and_then(|files| files.get(cache_name).cloned())
+        .and_then(|files| files.get(cache_name))
     {
         return Ok(decoded);
     }
@@ -524,7 +581,7 @@ pub(crate) fn play_external_cached(cache_name: &str, url: &str, volume: f32) -> 
     if let Some(decoded) = external_cache()
         .lock()
         .ok()
-        .and_then(|files| files.get(cache_name).cloned())
+        .and_then(|files| files.get(cache_name))
     {
         start_decoded_playback(decoded, volume, Output::Default, false, &handle);
         return handle;
@@ -559,7 +616,7 @@ pub(crate) fn play_external_loop(cache_name: &str, url: &str, initial_gain: f32)
     if let Some(decoded) = external_cache()
         .lock()
         .ok()
-        .and_then(|files| files.get(cache_name).cloned())
+        .and_then(|files| files.get(cache_name))
     {
         dc_voice::sound::play_looped(decoded, 1.0, Output::Default, &handle);
         return handle;
@@ -631,7 +688,7 @@ fn play_local_file(
     if let Some(decoded) = external_cache()
         .lock()
         .ok()
-        .and_then(|files| files.get(&key).cloned())
+        .and_then(|files| files.get(&key))
     {
         start_decoded_playback(decoded, volume, output, looped, handle);
         return;
@@ -693,7 +750,7 @@ fn play_inner(sound: &str, mut volume: f32, output: Output, looped: bool) -> Han
     let cached = cache()
         .lock()
         .ok()
-        .and_then(|files| files.get(file).cloned());
+        .and_then(|files| files.get(file));
     if let Some(decoded) = cached {
         start_decoded_playback(decoded, volume, output, looped, &handle);
         return handle;

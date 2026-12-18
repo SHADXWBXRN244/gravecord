@@ -1395,6 +1395,8 @@ impl Root {
         self.settings_extra.authorized_apps_search_sub = None;
         appearance::clear_app_icon_preview();
         crate::sounds::stop_preview();
+        crate::themes::release_store_thumbs();
+        crate::themes::release_store_catalog();
         cx.notify();
     }
 

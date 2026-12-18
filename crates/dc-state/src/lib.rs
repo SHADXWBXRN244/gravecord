@@ -123,10 +123,10 @@ pub struct StoreBudget {
 
 impl StoreBudget {
     pub const NORMAL: Self = Self {
-        max_message_channels: 50,
+        max_message_channels: 25,
         max_members: 200,
-        max_presences: 5_000,
-        max_users: 10_000,
+        max_presences: 2_500,
+        max_users: 5_000,
         max_profiles: 200,
         partial_keep_messages: 50,
         closed_message_limit: message_window::TRUNCATE_LIMIT,
@@ -5657,6 +5657,28 @@ impl Stores {
         self.channel_access
             .retain(|channel, _| self.messages.contains_key(channel));
 
+        // Trim `previews` (channels without an open view or retained history) so closed preview authors do not pin `users` forever.
+        let max_previews = budget.max_message_channels.saturating_mul(2);
+        if self.previews.len() > max_previews {
+            self.previews.retain(|channel, _| {
+                pins.open_channels.contains(channel) || self.messages.contains_key(channel)
+            });
+            if self.previews.len() > max_previews {
+                let excess = self.previews.len() - max_previews;
+                let mut candidates: Vec<(u64, Id)> = self
+                    .previews
+                    .keys()
+                    .copied()
+                    .filter(|channel| !pins.open_channels.contains(channel))
+                    .map(|channel| (self.channel_access.get(&channel).copied().unwrap_or(0), channel))
+                    .collect();
+                candidates.sort_unstable();
+                for (_, channel) in candidates.into_iter().take(excess) {
+                    self.previews.remove(&channel);
+                }
+            }
+        }
+
         // 3. Collect global user pins and per-guild member pins from retained state.
         let mut global_pins = pins.protected_users.clone();
         global_pins.extend(self.current_user.as_ref().map(|user| user.id));
@@ -5795,6 +5817,8 @@ impl Stores {
         shrink_map_if_sparse(&mut self.messages);
         shrink_map_if_sparse(&mut self.windows);
         shrink_map_if_sparse(&mut self.channel_access);
+        shrink_map_if_sparse(&mut self.previews);
+        shrink_map_if_sparse(&mut self.channel_guilds);
         shrink_map_if_sparse(&mut self.presences);
         self.users.shrink_if_sparse();
 
@@ -8758,10 +8782,10 @@ mod tests {
 
     #[test]
     fn store_budget_defaults_match_normal_and_critical_caps() {
-        assert_eq!(StoreBudget::NORMAL.max_message_channels, 50);
+        assert_eq!(StoreBudget::NORMAL.max_message_channels, 25);
         assert_eq!(StoreBudget::NORMAL.max_members, 200);
-        assert_eq!(StoreBudget::NORMAL.max_presences, 5_000);
-        assert_eq!(StoreBudget::NORMAL.max_users, 10_000);
+        assert_eq!(StoreBudget::NORMAL.max_presences, 2_500);
+        assert_eq!(StoreBudget::NORMAL.max_users, 5_000);
         assert_eq!(StoreBudget::NORMAL.max_profiles, 200);
         assert_eq!(StoreBudget::NORMAL.partial_keep_messages, 50);
 

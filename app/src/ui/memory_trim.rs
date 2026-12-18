@@ -106,6 +106,7 @@ const GIF_SEARCH_JSON_CAP: usize = 8;
 const FETCHED_TOTAL_THRESHOLD: usize = 256;
 const FETCHED_ACTIVITY_CAP: usize = 150;
 const FETCHED_PINS_CAP: usize = 32;
+const FETCHED_MISC_CAP: usize = 32;
 /// Upper bound on visible users whose `profile:*` JSON is protected for active chat/row profile plugins
 /// (`BannersEverywhere`, `UserMessagesPronouns`, `ShowBadgesInChat`).
 const MAX_PLUGIN_PROFILES: usize = 256;
@@ -521,6 +522,7 @@ impl Root {
         // A shown call or stream picture is not idle, so skip tight trims on every tick; during multi-hour streams
         // still run a coarse buffer trim every 90s so text/layout/atlas caches do not grow unbounded.
         if !self.video_showing(now) {
+            dc_media::trim_scratch();
             trim_gpui_buffers_if_idle(now, self.idle_route(), cx);
         } else {
             thread_local! {
@@ -1607,7 +1609,7 @@ fn prune_ephemeral_keys(
     if fetched.len() <= FETCHED_TOTAL_THRESHOLD {
         return;
     }
-    let (mut games, mut apps, mut pins) = (0usize, 0usize, 0usize);
+    let (mut games, mut apps, mut pins, mut misc) = (0usize, 0usize, 0usize, 0usize);
     for key in fetched.keys() {
         if key.starts_with("game-profile:") {
             games += 1;
@@ -1615,16 +1617,24 @@ fn prune_ephemeral_keys(
             apps += 1;
         } else if key.starts_with("pins:") {
             pins += 1;
+        } else if key.starts_with("profile-effect:")
+            || key.starts_with("profile-wishlist:")
+            || key.starts_with("guild-profile:")
+            || key.starts_with("application:")
+        {
+            misc += 1;
         }
     }
     let drop_games = !keep_game_profiles && games > FETCHED_ACTIVITY_CAP;
     let drop_apps = apps > FETCHED_ACTIVITY_CAP;
     let drop_pins = pins > FETCHED_PINS_CAP;
-    if !drop_games && !drop_apps && !drop_pins {
+    let drop_misc = misc > FETCHED_MISC_CAP;
+    if !drop_games && !drop_apps && !drop_pins && !drop_misc {
         return;
     }
 
     let mut gone = Vec::new();
+    let mut kept_misc = 0usize;
     for key in fetched.keys() {
         if (drop_games && key.starts_with("game-profile:"))
             || (drop_apps && key.starts_with("presence-app:"))
@@ -1633,6 +1643,17 @@ fn prune_ephemeral_keys(
         } else if drop_pins && let Some(rest) = key.strip_prefix("pins:") {
             let id = rest.parse::<dc_state::Id>().ok();
             if id != open_channel {
+                gone.push(key.clone());
+            }
+        } else if drop_misc
+            && (key.starts_with("profile-effect:")
+                || key.starts_with("profile-wishlist:")
+                || key.starts_with("guild-profile:")
+                || key.starts_with("application:"))
+        {
+            if kept_misc < FETCHED_MISC_CAP {
+                kept_misc += 1;
+            } else {
                 gone.push(key.clone());
             }
         }

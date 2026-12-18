@@ -672,6 +672,14 @@ impl Root {
         self.video_release(cx);
         self.clear_go_live_thumbnails(cx);
         if had_call {
+            {
+                let mut backdrops = self.voice_backdrops.borrow_mut();
+                if !backdrops.is_empty() {
+                    backdrops.clear();
+                    backdrops.shrink_to_fit();
+                }
+            }
+            dc_media::trim_scratch();
             self.schedule_media_memory_reclaim(true, cx);
         }
         self.status_while_active_sync(cx);

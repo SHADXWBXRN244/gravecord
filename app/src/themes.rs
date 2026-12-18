@@ -547,6 +547,21 @@ pub fn release_store_thumbs() {
     rt.thumb_order.clear();
 }
 
+/// Drops remote Theme Store / GitHub theme lists when Settings > Themes is closed (they re-fetch on next visit).
+pub fn release_store_catalog() {
+    let mut rt = lock_rt();
+    if !rt.store_loading && !rt.store_remote.is_empty() {
+        rt.store_remote.clear();
+        rt.store_remote.shrink_to_fit();
+    }
+    if !rt.github_loading && !rt.github_remote.is_empty() {
+        rt.github_remote.clear();
+        rt.github_remote.shrink_to_fit();
+        rt.github_page = 0;
+        rt.github_has_more = true;
+    }
+}
+
 pub fn generation() -> u64 {
     GENERATION.load(Ordering::Relaxed)
 }
@@ -1100,6 +1115,19 @@ fn ensure_compiled_locked(rt: &mut ThemeRuntime, base_theme: Theme) -> Arc<Resol
     let refs: Vec<&str> = sources.iter().map(String::as_str).collect();
     let mut resolved = compile_stylesheets(&refs, base_theme);
     apply_backdrop_overrides(&rt.config, base_theme, !is_live_preview, &mut resolved);
+    let fills = PanelFills::compile(&resolved);
+    let server_list = dc_themes::layout::HorizontalServerList::resolve(
+        &resolved.vars,
+        resolved
+            .diagnostics
+            .import_urls
+            .iter()
+            .chain(rt.config.online_urls.iter().filter(|_| rt.config.enabled))
+            .map(String::as_str),
+    );
+    // Drop raw CSS variable strings once fills and layout tokens are extracted; UI styling only reads `tokens` & `layout`.
+    resolved.vars.clear();
+    resolved.vars.shrink_to_fit();
     let resolved = Arc::new(resolved);
 
     // Queue missing `@font-face` files (Phase 4) and wallpaper images (Phase 5)
@@ -1136,16 +1164,8 @@ fn ensure_compiled_locked(rt: &mut ThemeRuntime, base_theme: Theme) -> Arc<Resol
         generation: current_gen,
         base_theme,
         resolved: resolved.clone(),
-        fills: PanelFills::compile(&resolved),
-        server_list: dc_themes::layout::HorizontalServerList::resolve(
-            &resolved.vars,
-            resolved
-                .diagnostics
-                .import_urls
-                .iter()
-                .chain(rt.config.online_urls.iter().filter(|_| rt.config.enabled))
-                .map(String::as_str),
-        ),
+        fills,
+        server_list,
         pending_fetches: pending,
     });
     resolved

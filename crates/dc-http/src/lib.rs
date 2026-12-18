@@ -291,7 +291,7 @@ const CDN_POOL: PoolProfile = PoolProfile {
     keep_alive_interval: Duration::from_secs(30),
     keep_alive_timeout: Duration::from_secs(15),
     idle_timeout: Duration::from_secs(15),
-    max_idle_per_host: 8,
+    max_idle_per_host: 4,
 };
 
 const COMPACT_PROBE_HEDGE_AFTER: Duration = Duration::from_millis(1000);
@@ -1046,6 +1046,21 @@ impl Client {
         let compact = chromium::compact_tls_active();
         let client = build_pool(&self.identity, CDN_POOL, compact)?;
         let mut pools = self.cdn_pools.write().unwrap_or_else(|e| e.into_inner());
+        if pools.len() >= 16 {
+            let now = std::time::Instant::now();
+            pools.retain(|existing_host, slot| {
+                existing_host == &host
+                    || Arc::strong_count(slot) > 1
+                    || slot.try_lock().is_ok_and(|guard| {
+                        guard
+                            .last_ok
+                            .is_none_or(|ok| now.duration_since(ok) < Duration::from_secs(120))
+                    })
+            });
+            if pools.capacity() > 32 && pools.len() * 4 < pools.capacity() {
+                pools.shrink_to_fit();
+            }
+        }
         Ok(pools
             .entry(host)
             .or_insert_with(|| Arc::new(std::sync::Mutex::new(PoolSlot::new(client, compact))))

@@ -5658,6 +5658,14 @@ impl Root {
                 } else {
                     String::from_utf8_lossy(&bytes).into_owned()
                 };
+                if self.texts.len() >= 64 && !self.texts.contains_key(&key) {
+                    let drop_count = self.texts.len() - 63;
+                    let doomed: Vec<String> = self.texts.keys().take(drop_count).cloned().collect();
+                    for old in doomed {
+                        self.texts.remove(&old);
+                        self.text_bytes_left.remove(&old);
+                    }
+                }
                 self.texts.insert(key, text);
                 cx.notify();
             }
