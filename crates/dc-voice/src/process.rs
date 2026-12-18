@@ -629,17 +629,22 @@ impl Deep {
                 let model_delay = model.fft_size.saturating_sub(model.hop_size)
                     + model.lookahead * model.hop_size;
                 thread_delay.store(model_delay as u32, Ordering::Release);
-                // A restart starts again from this copy. `DfTract::init` refills the noisy-spectrum history without
-                // emptying it, so each restart made the model read that history 50 ms further back (5 hops) while the
-                // rest of its output stayed current: after a few unmutes the voice went out twice, a lagging copy
-                // under the current one. A copy also restarts the recurrent and STFT state, which `init` keeps.
+                // Keep a clean clone (tract shares immutable weights via `Arc`) and skip redundant resets before any
+                // frame has mutated the recurrent state.
                 let fresh = model.clone();
+                let mut dirty = false;
                 thread_ready.store(true, Ordering::Release);
                 // The worker dropping its end ends the thread.
                 while let Ok(message) = frames.recv() {
                     match message {
-                        ToDeep::Reset => model = fresh.clone(),
+                        ToDeep::Reset => {
+                            if dirty {
+                                model = fresh.clone();
+                                dirty = false;
+                            }
+                        }
                         ToDeep::Frame(sequence, mut frame) => {
+                            dirty = true;
                             let started = Instant::now();
                             #[cfg(test)]
                             if stall.0 > 0 && sequence % u64::from(stall.0) == 0 {
@@ -1035,19 +1040,23 @@ impl Processor {
         std::mem::take(&mut self.suppressed)
     }
 
-    /// Follows the prefs: WebRTC's config when echo or Standard changes, DeepFilterNet loaded for Krisp and
-    /// dropped when another choice is made.
-    fn follow(&mut self, prefs: &ProcessingPrefs) {
+    /// Follows the prefs: WebRTC's config when echo or Standard changes, heavy denoisers started only while
+    /// actively capturing microphone audio and dropped when another choice is made.
+    fn follow(&mut self, prefs: &ProcessingPrefs, capturing: bool) {
         let settings = Settings {
             suppression: prefs.suppression(),
             echo: prefs.echo_cancellation(),
             room_echo: prefs.room_echo(),
             agc: prefs.automatic_gain_control(),
         };
-        if self.settings == Some(settings) {
+        if self.settings == Some(settings)
+            && (!capturing
+                || ((settings.suppression != Suppression::DeepFilterNet || self.deep.is_some())
+                    && (settings.suppression != Suppression::RnNoise || self.rnnoise.is_some())))
+        {
             return;
         }
-        debug!(?settings, "voice microphone processing");
+        debug!(?settings, capturing, "voice microphone processing");
         let webrtc_changed = self.settings.is_none_or(|old| {
             old.echo != settings.echo
                 || (old.suppression == Suppression::Standard)
@@ -1067,14 +1076,14 @@ impl Processor {
             self.room = Some(crate::dereverb::Dereverb::new());
         }
         if settings.suppression == Suppression::RnNoise {
-            if self.rnnoise.is_none() {
+            if capturing && self.rnnoise.is_none() {
                 self.rnnoise = Some(nnnoiseless::DenoiseState::new());
             }
         } else {
             self.rnnoise = None;
         }
         if settings.suppression == Suppression::DeepFilterNet {
-            if self.deep.is_none() {
+            if capturing && self.deep.is_none() {
                 self.deep = Deep::start();
             }
         } else {
@@ -1082,6 +1091,14 @@ impl Processor {
             DEEP_BOOST.store(0f32.to_bits(), Ordering::Relaxed);
         }
         self.settings = Some(settings);
+    }
+
+    /// Unloads idle heavy neural denoiser state (and stops its worker thread) after sustained mute/silence.
+    pub fn unload_idle_denoiser(&mut self) {
+        if self.deep.take().is_some() {
+            DEEP_BOOST.store(0f32.to_bits(), Ordering::Relaxed);
+            debug!("unloaded idle DeepFilterNet worker");
+        }
     }
 
     /// A gap in the microphone (mute, a reopened device): the processors forget what came before.
@@ -1101,7 +1118,7 @@ impl Processor {
 
     /// What the speakers are about to play, the echo canceller's reference.
     pub fn render(&mut self, frame: &Frame, prefs: &ProcessingPrefs) {
-        self.follow(prefs);
+        self.follow(prefs, false);
         if !self.settings.is_some_and(|settings| settings.echo) {
             return;
         }
@@ -1130,7 +1147,7 @@ impl Processor {
     }
 
     fn capture_before_gain(&mut self, frame: &mut Frame, prefs: &ProcessingPrefs) -> bool {
-        self.follow(prefs);
+        self.follow(prefs, true);
         let Some(settings) = self.settings else {
             return false;
         };
@@ -1268,15 +1285,16 @@ mod tests {
             Suppression::None,
             Suppression::Standard,
             Suppression::DeepFilterNet,
+            Suppression::RnNoise,
         ] {
             let prefs = ProcessingPrefs::new();
             prefs.set_suppression(suppression);
             prefs.set_automatic_gain_control(true);
             let mut processor = Processor::new();
-            processor.follow(&prefs);
+            processor.follow(&prefs, true);
             assert!(processor.gain.is_some(), "{suppression:?}");
             prefs.set_automatic_gain_control(false);
-            processor.follow(&prefs);
+            processor.follow(&prefs, true);
             assert!(processor.gain.is_none(), "{suppression:?}");
         }
     }
@@ -1653,5 +1671,29 @@ mod tests {
         prefs.set_suppression(Suppression::Standard);
         processor.capture(&mut frame, &prefs);
         assert!(processor.rnnoise.is_none());
+    }
+
+    #[test]
+    fn deepfilternet_skips_render_startup_and_restarts_after_idle_unload() {
+        let prefs = ProcessingPrefs::new();
+        prefs.set_suppression(Suppression::DeepFilterNet);
+        let mut processor = Processor::new();
+        let mut frame = [0.0f32; 960];
+
+        processor.render(&frame, &prefs);
+        assert!(
+            processor.deep.is_none(),
+            "speaker render path must not spawn DeepFilterNet while mic is muted/idle"
+        );
+
+        processor.capture(&mut frame, &prefs);
+        assert!(processor.deep.is_some());
+
+        processor.unload_idle_denoiser();
+        assert!(processor.deep.is_none());
+        assert_eq!(f32::from_bits(DEEP_BOOST.load(Ordering::Relaxed)), 0.0);
+
+        processor.capture(&mut frame, &prefs);
+        assert!(processor.deep.is_some());
     }
 }

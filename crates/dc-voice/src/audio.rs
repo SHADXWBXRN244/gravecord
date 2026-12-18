@@ -443,6 +443,7 @@ fn run(
     // What goes out: voice activity or push to talk, and the level for the meters.
     let mut voice = crate::gate::Gate::new();
     let mut capturing = false;
+    let mut muted_since: Option<Instant> = None;
     // Whether the microphone delivers input at all, and the last five minutes for Diagnostic Audio Recording. Both
     // belong to a call, not to the settings page's preview.
     let mut watcher = crate::input_watch::InputWatcher::new();
@@ -557,12 +558,20 @@ fn run(
         if open != capturing {
             capturing = open;
             if open {
+                muted_since = None;
                 processor.reset();
+            } else {
+                muted_since = Some(now);
             }
             watcher.reset();
             if call {
                 prefs().store_input(None, watcher.detected_this_connection());
             }
+        } else if !open
+            && muted_since.is_some_and(|since| now.duration_since(since) >= Duration::from_secs(30))
+        {
+            processor.unload_idle_denoiser();
+            muted_since = None;
         }
         if call && let Some(change) = watcher.tick(now) {
             prefs().store_input(Some(change), watcher.detected_this_connection());
