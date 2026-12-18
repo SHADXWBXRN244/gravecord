@@ -1263,7 +1263,6 @@ struct IdleTrimState {
 /// and idle platform GPU driver staging memory.
 pub(super) fn trim_gpui_buffers(cx: &mut gpui::App) {
     cx.trim_frame_buffers();
-    crate::heap_trim::collect_current_thread();
 }
 
 fn idle_trim_due(

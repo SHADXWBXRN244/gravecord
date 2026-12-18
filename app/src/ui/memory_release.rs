@@ -1091,7 +1091,6 @@ impl Root {
             } else if schedule_hidden_detach {
                 schedule_hidden_trim_and_detach(hide, cx);
             }
-            crate::heap_trim::collect_current_thread();
             crate::heap_trim::wake();
         });
     }
