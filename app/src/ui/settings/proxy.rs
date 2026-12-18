@@ -295,6 +295,7 @@ impl Root {
                 .child(
                     div()
                         .flex_1()
+                        .min_w(px(0.))
                         .flex()
                         .flex_col()
                         .gap(px(2.))
@@ -328,6 +329,7 @@ impl Root {
                     .child(
                         div()
                             .flex_1()
+                            .min_w(px(0.))
                             .flex()
                             .flex_col()
                             .gap(px(4.))
@@ -443,6 +445,7 @@ impl Root {
                     .child(
                         div()
                             .flex_1()
+                            .min_w(px(0.))
                             .flex()
                             .flex_col()
                             .gap(px(4.))
