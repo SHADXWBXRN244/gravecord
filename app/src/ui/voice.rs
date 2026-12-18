@@ -1445,13 +1445,25 @@ impl Root {
         let noise: AnyElement = if noise_open {
             noise.into_any_element()
         } else {
-            self.with_tip(
-                "voice-krisp-tip",
-                Tip::text("Noise Suppression powered by DeepFilterNet", Side::Top),
-                noise,
-                cx,
-            )
-            .into_any_element()
+            let is_ru = dc_intl::locale().starts_with("ru");
+            let tip_text = match self.noise_suppression_mode() {
+                dc_voice::Suppression::RnNoise => {
+                    if is_ru {
+                        "Шумоподавление на базе RNNoise"
+                    } else {
+                        "Noise Suppression powered by RNNoise"
+                    }
+                }
+                _ => {
+                    if is_ru {
+                        "Шумоподавление на базе DeepFilterNet"
+                    } else {
+                        "Noise Suppression powered by DeepFilterNet"
+                    }
+                }
+            };
+            self.with_tip("voice-krisp-tip", Tip::text(tip_text, Side::Top), noise, cx)
+                .into_any_element()
         };
         let disconnect = self.with_tip(
             "voice-disconnect-tip",

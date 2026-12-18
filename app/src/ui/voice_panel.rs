@@ -27,7 +27,16 @@ const NOISE_ARTICLE: &str = "https://support.discord.com/hc/en-us/articles/36004
 const ENCRYPTION_ARTICLE: &str = "https://support.discord.com/hc/en-us/articles/25968222946071";
 const DEEP_FILTER_NET: &str = "https://github.com/Rikorose/DeepFilterNet";
 const DEEP_FILTER_NET_NAME: &str = "DeepFilterNet";
+const RNNOISE_URL: &str = "https://github.com/xiph/rnnoise";
+const RNNOISE_NAME: &str = "RNNoise";
 const PRIVACY_CODE_FONT: &str = "Consolas";
+
+fn noise_engine_meta(mode: dc_voice::Suppression) -> (&'static str, &'static str) {
+    match mode {
+        dc_voice::Suppression::RnNoise => (RNNOISE_NAME, RNNOISE_URL),
+        _ => (DEEP_FILTER_NET_NAME, DEEP_FILTER_NET),
+    }
+}
 
 /// `_pings` keeps fewer than this many.
 const PINGS_KEPT: usize = 200;
@@ -1298,7 +1307,8 @@ impl Root {
 
     /// `noiseCancellationPopout_9U6LUN`: 276 wide, centred over the button.
     fn noise_popout(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let description = dc_intl::t!("uKdWn6").replace("Krisp", DEEP_FILTER_NET_NAME);
+        let (engine_name, engine_url) = noise_engine_meta(self.noise_suppression_mode());
+        let description = dc_intl::t!("uKdWn6").replace("Krisp", engine_name);
         let on = self.noise_cancellation();
         let locked = self.noise_cancellation_locked();
         let label = |text: &'static str| {
@@ -1420,8 +1430,8 @@ impl Root {
                                     .text_size(px(14.))
                                     .font_weight(FontWeight(700.))
                                     .text_color(color("--text-strong"))
-                                    .on_click(|_, _, cx| cx.open_url(DEEP_FILTER_NET))
-                                    .child(DEEP_FILTER_NET_NAME),
+                                    .on_click(move |_, _, cx| cx.open_url(engine_url))
+                                    .child(engine_name),
                             )
                             .child(
                                 div()
@@ -2078,6 +2088,18 @@ mod tests {
         assert_eq!(
             sidebar_channel_scroll_target(1060., 1094., 500., 600.),
             Some(777.)
+        );
+    }
+
+    #[test]
+    fn noise_engine_meta_matches_active_suppressor() {
+        assert_eq!(
+            super::noise_engine_meta(dc_voice::Suppression::RnNoise),
+            ("RNNoise", "https://github.com/xiph/rnnoise")
+        );
+        assert_eq!(
+            super::noise_engine_meta(dc_voice::Suppression::DeepFilterNet),
+            ("DeepFilterNet", "https://github.com/Rikorose/DeepFilterNet")
         );
     }
 }

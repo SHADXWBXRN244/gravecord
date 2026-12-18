@@ -748,6 +748,11 @@ const NOISE_DESCRIPTION: Runs = &[
     ("DeepFilterNet", true),
     (".", false),
 ];
+const NOISE_DESCRIPTION_RNNOISE: Runs = &[
+    ("Reduces background noise from your mic. Powered by ", false),
+    ("RNNoise", true),
+    (".", false),
+];
 
 /// The select's option index as the processors take it: Krisp, Standard, None, RNNoise.
 pub(super) fn suppression(index: usize) -> dc_voice::Suppression {
@@ -1590,7 +1595,11 @@ impl Root {
                 };
                 let select = self.settings_select(key, value, field, cx);
                 let description = if *key == "voice_noise_suppression_setting" {
-                    NOISE_DESCRIPTION
+                    if self.noise_suppression_mode() == dc_voice::Suppression::RnNoise {
+                        NOISE_DESCRIPTION_RNNOISE
+                    } else {
+                        NOISE_DESCRIPTION
+                    }
                 } else {
                     description
                 };

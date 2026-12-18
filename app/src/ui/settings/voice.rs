@@ -1381,6 +1381,11 @@ impl Root {
         matches!(self.voice.stored.effective().suppression, 0 | 3)
     }
 
+    /// Effective noise suppression engine under the active input profile.
+    pub(in crate::ui) fn noise_suppression_mode(&self) -> dc_voice::Suppression {
+        super::render::suppression(self.voice.stored.effective().suppression)
+    }
+
     /// The input profile decides, so the voice panel's switch is locked (`r` in the official popout).
     pub(in crate::ui) fn noise_cancellation_locked(&self) -> bool {
         self.voice.stored.profile != Profile::Custom
